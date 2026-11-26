@@ -146,4 +146,32 @@ bool textToInt(string text, int& number);
 bool askYesNo(string question);
 
 
+// ===== TileRack (Module 5) =====
+// detective's rack, keeps collected letters with their positions
+class TileRack
+{
+private:
+    Tile* tiles;    // dynamic array of tiles
+    int* positions;    // board position of each tile
+    int capacity;    // max letters
+    int count;    // letters stored so far
+
+public:
+    TileRack(int cap = 8);
+    TileRack(const TileRack& other);
+    TileRack& operator=(const TileRack& other);
+    ~TileRack();
+
+    void addTile(char letter, int position);
+    char removeLetter();
+    void displayRack() const;
+
+    int getCount() const;
+    int getCapacity() const;
+    bool isFull() const;
+    bool isEmpty() const;
+    string getLetters() const;
+};
+
+
 #endif

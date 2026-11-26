@@ -172,3 +172,143 @@ bool askYesNo(string question)
         cout << "Please type Y or N." << endl;
     }
 }
+
+
+// ===== TileRack =====
+
+// empty rack with room for cap letters
+TileRack::TileRack(int cap)
+{
+    if (cap <= 0)
+        cap = 1;
+    capacity = cap;
+    count = 0;
+    tiles = new Tile[capacity];
+    positions = new int[capacity];
+
+    for (int i = 0; i < capacity; i++)
+    {
+        tiles[i].tileLetter = ' ';
+        tiles[i].filled = false;
+        positions[i] = 0;
+    }
+}
+
+// deep copy, new arrays are made and every value is copied
+TileRack::TileRack(const TileRack& other)
+{
+    capacity = other.capacity;
+    count = other.count;
+    tiles = new Tile[capacity];
+    positions = new int[capacity];
+
+    for (int i = 0; i < capacity; i++)
+    {
+        tiles[i] = other.tiles[i];
+        positions[i] = other.positions[i];
+    }
+}
+
+// free the old arrays first, then deep copy
+TileRack& TileRack::operator=(const TileRack& other)
+{
+    if (this != &other)
+    {
+        delete[] tiles;
+        delete[] positions;
+
+        capacity = other.capacity;
+        count = other.count;
+        tiles = new Tile[capacity];
+        positions = new int[capacity];
+
+        for (int i = 0; i < capacity; i++)
+        {
+            tiles[i] = other.tiles[i];
+            positions[i] = other.positions[i];
+        }
+    }
+    return *this;
+}
+
+// frees both arrays
+TileRack::~TileRack()
+{
+    delete[] tiles;
+    delete[] positions;
+}
+
+// adds the letter at the end, error if the rack is full
+void TileRack::addTile(char letter, int position)
+{
+    if (isFull())
+        throw RackFullException();
+
+    tiles[count].tileLetter = letter;
+    tiles[count].filled = true;
+    positions[count] = position;
+    count++;
+}
+
+// takes out the last letter
+char TileRack::removeLetter()
+{
+    if (isEmpty())
+        throw RackEmptyException();
+
+    count--;
+    char letter = tiles[count].tileLetter;
+    tiles[count].tileLetter = ' ';
+    tiles[count].filled = false;
+    positions[count] = 0;
+    return letter;
+}
+
+// shows letters with positions, e.g. A(3)
+void TileRack::displayRack() const
+{
+    if (isEmpty())
+    {
+        cout << "(empty)";
+        return;
+    }
+    for (int i = 0; i < count; i++)
+    {
+        if (tiles[i].tileLetter == ' ')
+            cout << "  ";    // gap between the two merged racks
+        else
+            cout << tiles[i].tileLetter << "(" << positions[i] << ") ";
+    }
+}
+
+// simple getters of the rack
+int TileRack::getCount() const
+{
+    return count;
+}
+
+int TileRack::getCapacity() const
+{
+    return capacity;
+}
+
+bool TileRack::isFull() const
+{
+    return count == capacity;
+}
+
+bool TileRack::isEmpty() const
+{
+    return count == 0;
+}
+
+// all letters as one string
+string TileRack::getLetters() const
+{
+    string letters = "";
+    for (int i = 0; i < count; i++)
+    {
+        letters += tiles[i].tileLetter;
+    }
+    return letters;
+}

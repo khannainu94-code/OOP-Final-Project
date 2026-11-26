@@ -55,4 +55,95 @@ struct Location
 };
 
 
+// ===== exceptions (Module 7) =====
+// all errors come from GameException, so one catch in main() gets all of them
+class GameException
+{
+protected:
+    string message;
+
+public:
+    GameException(string msg);
+    virtual ~GameException();
+    virtual string getMessage() const;
+};
+
+// file can't be opened
+class FileNotFoundException : public GameException
+{
+public:
+    FileNotFoundException(string fileName);
+};
+
+// file has wrong format or values
+class FileCorruptException : public GameException
+{
+public:
+    FileCorruptException(string fileName, string reason);
+};
+
+// player typed something wrong
+class InvalidInputException : public GameException
+{
+public:
+    InvalidInputException(string msg);
+};
+
+// position out of range
+class InvalidPositionException : public GameException
+{
+public:
+    InvalidPositionException(string msg);
+};
+
+// slot of the board already has a letter
+class SlotFilledException : public GameException
+{
+public:
+    SlotFilledException(int position);
+};
+
+// no space left in the rack
+class RackFullException : public GameException
+{
+public:
+    RackFullException();
+};
+
+// nothing to remove from the rack
+class RackEmptyException : public GameException
+{
+public:
+    RackEmptyException();
+};
+
+// row is not full yet
+class IncompleteWordException : public GameException
+{
+public:
+    IncompleteWordException();
+};
+
+// word is wrong or wrong length
+class InvalidWordException : public GameException
+{
+public:
+    InvalidWordException(string word);
+};
+
+// move not allowed (low credibility, wrong accusation)
+class InvalidMoveException : public GameException
+{
+public:
+    InvalidMoveException(string msg);
+};
+
+
+// ===== helpers for reading the text files =====
+string trimText(string text);
+int splitLine(string line, string parts[], int maxParts);
+bool textToInt(string text, int& number);
+bool askYesNo(string question);
+
+
 #endif

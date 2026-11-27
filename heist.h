@@ -497,4 +497,66 @@ public:
 };
 
 
+// ===== GameEngine (Module 2) =====
+// runs the whole game
+class GameEngine
+{
+private:
+    Detective detective;
+    Cottage cottage;
+    Scrabble scrabble;
+
+    Character** people;    // victim + 7 suspects
+    int peopleCount;
+
+    // rules from rules.txt
+    int maxTurns;
+    int startingCredibility;
+    int wrongTurnPenalty;
+    int wrongWordPenalty;
+    string winCondition;
+    string loseCondition;
+
+    GameState state;
+    int culpritColumn;    // 0 to 6, column of the culprit in the files
+    string culpritRole;
+
+    // defaults if rules.txt has a problem
+    static const int TOTAL_PEOPLE = 8;
+    static const int TOTAL_PROFILES = 7;
+    static const int DEFAULT_MAX_TURNS = 25;
+    static const int DEFAULT_CREDIBILITY = 100;
+    static const int DEFAULT_WRONG_TURN = 5;
+    static const int DEFAULT_WRONG_WORD = 10;
+
+    // startup and loading files
+    void showTitle() const;
+    void showAbout() const;
+    void showRules() const;
+    void setDefaultRules();
+    void readRulesFile();
+    void loadRules();
+    void pickCulprit();
+    Character* createCharacter(string name, string role, string nation);
+    void loadCharacters();
+    void loadLocations();
+    void loadClueWords();
+    void setupGameData();
+    void deletePeople();
+
+    // new game
+    string askDetectiveName();
+    void startNewGame();
+    void showGameStatus() const;
+    MenuChoice showMainMenu();
+
+
+public:
+    GameEngine();
+    ~GameEngine();
+
+    void startUp();
+    void run();
+};
+
 #endif

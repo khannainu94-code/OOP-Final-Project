@@ -3,8 +3,39 @@
 
 int main()
 {
-    // only the title for now, the game engine is added in a later module
-    cout << "THE LOCKER HEIST" << endl;
-    cout << "A Detective Game backed by OOP Principles" << endl;
+    // so a different culprit gets picked every time we run
+    srand((unsigned int)time(0));
+
+    GameEngine game;
+
+    // load all the text files before showing the menu
+    try
+    {
+        game.startUp();
+    }
+    catch (GameException& e)
+    {
+        cout << e.getMessage() << endl << endl;
+    }
+
+    // all errors come here, we print them and the game continues
+    bool finished = false;
+    while (!finished)
+    {
+        try
+        {
+            game.run();
+            finished = true;    // player chose exit
+        }
+        catch (GameException& e)
+        {
+            cout << e.getMessage() << endl << endl;
+
+            // input closed, no point running anymore
+            if (cin.eof())
+                finished = true;
+        }
+    }
+
     return 0;
 }

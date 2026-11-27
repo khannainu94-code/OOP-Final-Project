@@ -2,6 +2,9 @@
 
 #include "heist.h"
 
+// same order as the letter columns in characters.txt and locations.txt
+const string PROFILE_ROLES[7] = { "Cook", "Guard", "Servant", "Partner 1", "Partner 2", "PA", "Child" };
+
 
 // ===== exceptions (Module 7) =====
 
@@ -1106,4 +1109,490 @@ void Scrabble::displayBoard() const
     cout << " Word 2: ";
     displayWord(WORD_2);
     cout << endl;
+}
+
+
+// ===== GameEngine =====
+
+GameEngine::GameEngine()
+{
+    people = NULL;
+    peopleCount = 0;
+    state = MENU;
+    culpritColumn = 0;
+    culpritRole = "";
+    setDefaultRules();
+}
+
+GameEngine::~GameEngine()
+{
+    deletePeople();
+}
+
+// deletes every person and then the array
+void GameEngine::deletePeople()
+{
+    if (people != NULL)
+    {
+        for (int i = 0; i < peopleCount; i++)
+            delete people[i];
+        delete[] people;
+    }
+    people = NULL;
+    peopleCount = 0;
+}
+
+
+// title and short story at startup
+void GameEngine::showTitle() const
+{
+    cout << "==================================================" << endl;
+    cout << "                 THE LOCKER HEIST" << endl;
+    cout << "==================================================" << endl;
+    cout << "A locker hidden behind a bookshelf in the Study Room" << endl;
+    cout << "of a wealthy business owner's cottage was robbed" << endl;
+    cout << "during a party. Eight people were present and one" << endl;
+    cout << "of the seven suspects is the culprit. You are the" << endl;
+    cout << "detective hired by the PA to find out who did it." << endl;
+    cout << "==================================================" << endl << endl;
+}
+
+// prints about.txt
+void GameEngine::showAbout() const
+{
+    ifstream file("about.txt");
+    if (!file)
+        throw FileNotFoundException("about.txt");
+
+    string line;
+    while (getline(file, line))
+        cout << line << endl;
+    file.close();
+}
+
+// rules that were loaded from rules.txt
+void GameEngine::showRules() const
+{
+    cout << "------------------ RULES ------------------" << endl;
+    cout << "Max Turns            : " << maxTurns << endl;
+    cout << "Starting Credibility : " << startingCredibility << endl;
+    cout << "Every Wrong Turn     : -" << wrongTurnPenalty << endl;
+    cout << "Every Wrong Word     : -" << wrongWordPenalty << endl;
+    cout << "Win Condition        : " << winCondition << endl;
+    cout << "Lose Condition       : " << loseCondition << endl;
+    cout << "-------------------------------------------" << endl;
+}
+
+// used when rules.txt is missing or broken
+void GameEngine::setDefaultRules()
+{
+    maxTurns = DEFAULT_MAX_TURNS;
+    startingCredibility = DEFAULT_CREDIBILITY;
+    wrongTurnPenalty = DEFAULT_WRONG_TURN;
+    wrongWordPenalty = DEFAULT_WRONG_WORD;
+    winCondition = "Accuse_Correct_Culprit";
+    loseCondition = "Credibility_Zero_Or_Turns_Exhausted";
+}
+
+// reads Key=Value lines, throws if anything is wrong
+void GameEngine::readRulesFile()
+{
+    ifstream file("rules.txt");
+    if (!file)
+        throw FileNotFoundException("rules.txt");
+
+    int foundKeys = 0;
+    bool corrupt = false;
+    string line;
+
+    while (getline(file, line))
+    {
+        line = trimText(line);
+        if (line.length() == 0)
+            continue;
+
+        // break the line into key and value at '='
+        string key = "", value = "";
+        bool afterEqual = false;
+        for (int i = 0; i < (int)line.length(); i++)
+        {
+            if (line[i] == '=' && !afterEqual)
+                afterEqual = true;
+            else if (afterEqual)
+                value += line[i];
+            else
+                key += line[i];
+        }
+        key = trimText(key);
+        value = trimText(value);
+
+        if (!afterEqual)
+        {
+            corrupt = true;
+            break;
+        }
+
+        int number = 0;
+        if (key == "Max_Turns")
+        {
+            if (!textToInt(value, number) || number <= 0) { corrupt = true; break; }
+            maxTurns = number;
+            foundKeys++;
+        }
+        else if (key == "Starting_Credibility")
+        {
+            if (!textToInt(value, number) || number <= 0) { corrupt = true; break; }
+            startingCredibility = number;
+            foundKeys++;
+        }
+        else if (key == "Every_Wrong_Turn")
+        {
+            if (!textToInt(value, number)) { corrupt = true; break; }
+            wrongTurnPenalty = (number < 0) ? -number : number;
+            foundKeys++;
+        }
+        else if (key == "Every_Wrong_Word")
+        {
+            if (!textToInt(value, number)) { corrupt = true; break; }
+            wrongWordPenalty = (number < 0) ? -number : number;
+            foundKeys++;
+        }
+        else if (key == "Win_Condition")
+        {
+            winCondition = value;
+            foundKeys++;
+        }
+        else if (key == "Lose_Condition")
+        {
+            loseCondition = value;
+            foundKeys++;
+        }
+    }
+    file.close();
+
+    if (corrupt || foundKeys < 6)
+        throw FileCorruptException("rules.txt", "all 6 rules with correct values are needed");
+}
+
+// Module 2 wants default rules if the file has a problem, so we catch it here
+void GameEngine::loadRules()
+{
+    try
+    {
+        readRulesFile();
+    }
+    catch (GameException& e)
+    {
+        cout << e.getMessage() << endl;
+        cout << "Default rules are used." << endl;
+        setDefaultRules();
+    }
+}
+
+
+// random culprit out of the 7 profiles
+void GameEngine::pickCulprit()
+{
+    culpritColumn = rand() % TOTAL_PROFILES;
+    culpritRole = PROFILE_ROLES[culpritColumn];
+}
+
+// makes the right object from the role name
+Character* GameEngine::createCharacter(string name, string role, string nation)
+{
+    if (role == "Victim")
+        return new Victim(name, nation);
+    if (role == "Cook")
+        return new Cook(name, nation);
+    if (role == "Guard")
+        return new Guard(name, nation);
+    if (role == "Servant")
+        return new Servant(name, nation);
+    if (role == "Partner 1" || role == "Partner 2")
+        return new Partner(name, role, nation);
+    if (role == "PA")
+        return new PA(name, nation);
+    if (role == "Child")
+        return new Child(name, nation, 17);
+
+    throw FileCorruptException("characters.txt", "unknown role " + role);
+}
+
+// reads characters.txt, each person gets the letter from the culprit's column
+void GameEngine::loadCharacters()
+{
+    ifstream file("characters.txt");
+    if (!file)
+        throw FileNotFoundException("characters.txt");
+
+    deletePeople();
+    people = new Character * [TOTAL_PEOPLE];
+    for (int i = 0; i < TOTAL_PEOPLE; i++)
+        people[i] = NULL;
+
+    string line;
+    getline(file, line);    // skip the heading
+
+    bool culpritFound = false;
+    while (getline(file, line))
+    {
+        if (trimText(line).length() == 0)
+            continue;
+
+        if (peopleCount == TOTAL_PEOPLE)
+        {
+            file.close();
+            throw FileCorruptException("characters.txt", "more than 8 people");
+        }
+
+        string parts[12];
+        int position = 0;
+        if (splitLine(line, parts, 12) != 12 || !textToInt(parts[3], position)
+            || position < 1 || position > Scrabble::WORD2_SIZE
+            || parts[4 + culpritColumn].length() != 1)
+        {
+            file.close();
+            throw FileCorruptException("characters.txt", "wrong line format");
+        }
+
+        people[peopleCount] = createCharacter(parts[0], parts[1], parts[2]);
+        people[peopleCount]->setClue(parts[4 + culpritColumn][0], position);
+
+        // isCulprit is 0 in the file, we set it here
+        if (parts[1] == culpritRole)
+        {
+            people[peopleCount]->setIsCulprit(true);
+            culpritFound = true;
+        }
+        peopleCount++;
+    }
+    file.close();
+
+    if (peopleCount != TOTAL_PEOPLE || !culpritFound)
+        throw FileCorruptException("characters.txt", "8 people with all roles are needed");
+}
+
+// same idea for locations.txt
+void GameEngine::loadLocations()
+{
+    ifstream file("locations.txt");
+    if (!file)
+        throw FileNotFoundException("locations.txt");
+
+    string line;
+    getline(file, line);    // skip the heading
+
+    int index = 0;
+    while (getline(file, line))
+    {
+        if (trimText(line).length() == 0)
+            continue;
+
+        if (index == Cottage::TOTAL_LOCATIONS)
+        {
+            file.close();
+            throw FileCorruptException("locations.txt", "more than 7 locations");
+        }
+
+        string parts[9];
+        int position = 0;
+        if (splitLine(line, parts, 9) != 9 || !textToInt(parts[1], position)
+            || position < 1 || position > Scrabble::WORD1_SIZE
+            || parts[2 + culpritColumn].length() != 1)
+        {
+            file.close();
+            throw FileCorruptException("locations.txt", "wrong line format");
+        }
+
+        cottage.setLocation(index, parts[0], parts[2 + culpritColumn][0], position);
+        index++;
+    }
+    file.close();
+
+    if (index != Cottage::TOTAL_LOCATIONS)
+        throw FileCorruptException("locations.txt", "exactly 7 locations are needed");
+}
+
+// finds the culprit's line in clue.txt
+void GameEngine::loadClueWords()
+{
+    ifstream file("clue.txt");
+    if (!file)
+        throw FileNotFoundException("clue.txt");
+
+    string line;
+    getline(file, line);    // skip the heading
+
+    bool found = false;
+    while (getline(file, line))
+    {
+        string parts[3];
+        if (trimText(line).length() == 0)
+            continue;
+
+        if (splitLine(line, parts, 3) != 3)
+        {
+            file.close();
+            throw FileCorruptException("clue.txt", "wrong line format");
+        }
+
+        if (parts[0] == culpritRole)
+        {
+            if ((int)parts[1].length() != Scrabble::WORD1_SIZE || (int)parts[2].length() != Scrabble::WORD2_SIZE)
+            {
+                file.close();
+                throw FileCorruptException("clue.txt", "Word_1 needs 7 letters and Word_2 needs 8 letters");
+            }
+            scrabble.setTargetWords(parts[1], parts[2]);
+            found = true;
+            break;
+        }
+    }
+    file.close();
+
+    if (!found)
+        throw FileCorruptException("clue.txt", "no words for the role " + culpritRole);
+}
+
+// pick the culprit, then load everything for it
+void GameEngine::setupGameData()
+{
+    pickCulprit();
+    loadCharacters();
+    loadLocations();
+    loadClueWords();
+}
+
+
+// no empty name and no spaces
+string GameEngine::askDetectiveName()
+{
+    string name;
+    while (true)
+    {
+        cout << "Enter detective name (use _ or . instead of space): ";
+        if (!getline(cin, name))
+            throw InvalidInputException("input has ended.");
+
+        if (name.length() == 0)
+        {
+            cout << "Name cannot be empty." << endl;
+            continue;
+        }
+
+        bool hasSpace = false;
+        for (int i = 0; i < (int)name.length(); i++)
+        {
+            if (name[i] == ' ')
+                hasSpace = true;
+        }
+
+        if (hasSpace)
+        {
+            cout << "Name cannot have spaces. Use _ or . instead, like Agent_007." << endl;
+            continue;
+        }
+        return name;
+    }
+}
+
+// fresh detective, cottage, board and culprit
+void GameEngine::startNewGame()
+{
+    cout << endl << "============== THE LOCKER HEIST - NEW GAME ==============" << endl;
+    string name = askDetectiveName();
+
+    loadRules();
+    showRules();
+
+    detective = Detective(name, startingCredibility);
+    cottage = Cottage();
+    scrabble = Scrabble();
+    setupGameData();
+
+    cout << "A culprit has been secretly chosen. The game begins!" << endl;
+    cout << "=========================================================" << endl;
+    showGameStatus();
+
+    // the game menu (visit, interview, accuse ...) is added in a later module
+    cout << endl << "(Game menu is not added yet, going back to the main menu.)" << endl << endl;
+}
+
+void GameEngine::showGameStatus() const
+{
+    cout << "Credibility: " << detective.getCredibility()
+        << " | Turns used: " << detective.getTurns() << " / " << maxTurns << endl;
+    detective.displayRacks();
+    scrabble.displayBoard();
+}
+
+// wrong input throws, main() catches it
+MenuChoice GameEngine::showMainMenu()
+{
+    int choice = 0;
+
+    cout << "------------- THE LOCKER HEIST - MAIN MENU -------------" << endl;
+    cout << "  [1] New Game" << endl;
+    cout << "  [2] View Leader/Score Board" << endl;
+    cout << "  [3] About" << endl;
+    cout << "  [4] Rules" << endl;
+    cout << "  [5] Exit" << endl;
+    cout << "--------------------------------------------------------" << endl;
+    cout << "Choice: ";
+    cin >> choice;
+
+    if (cin.fail())
+    {
+        cin.clear();
+        cin.ignore(1000, '\n');
+        throw InvalidInputException("please enter a number, not a letter.");
+    }
+    cin.ignore(1000, '\n');
+
+    if (choice < NEW_GAME || choice > EXIT_GAME)
+        throw InvalidInputException("please enter a number from 1 to 5.");
+
+    return (MenuChoice)choice;
+}
+
+// runs once when the program starts
+void GameEngine::startUp()
+{
+    showTitle();
+    loadRules();
+    setupGameData();
+    state = MENU;
+}
+
+
+// main loop of the main menu
+// if something throws, main() catches it and calls run() again
+void GameEngine::run()
+{
+    while (state != EXIT)
+    {
+        MenuChoice choice = showMainMenu();
+
+        switch (choice)
+        {
+        case NEW_GAME:
+            startNewGame();
+            break;
+        case LEADER_BOARD:
+            cout << "Leader/Score Board is added in the next module." << endl << endl;
+            break;
+        case ABOUT:
+            showAbout();
+            cout << endl;
+            break;
+        case RULES:
+            showRules();
+            cout << endl;
+            break;
+        case EXIT_GAME:
+            cout << "Goodbye, Detective!" << endl;
+            state = EXIT;
+            break;
+        }
+    }
 }

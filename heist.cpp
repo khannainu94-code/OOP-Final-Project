@@ -312,3 +312,486 @@ string TileRack::getLetters() const
     }
     return letters;
 }
+
+
+// ===== Character =====
+
+// default constructor
+Character::Character()
+{
+    characterName = "";
+    characterRole = "";
+    nationality = "";
+    isCulprit = false;
+    interviewed = false;
+}
+
+// culprit is decided later by the engine
+Character::Character(string name, string role, string nation)
+{
+    characterName = name;
+    characterRole = role;
+    nationality = nation;
+    isCulprit = false;
+    interviewed = false;
+}
+
+// virtual, so the child class destructor also runs
+Character::~Character()
+{
+}
+
+// getters and setters
+string Character::getName() const { return characterName; }
+string Character::getRole() const { return characterRole; }
+string Character::getNationality() const { return nationality; }
+bool Character::getIsCulprit() const { return isCulprit; }
+
+void Character::setName(string name) { characterName = name; }
+void Character::setRole(string role) { characterRole = role; }
+void Character::setNationality(string nation) { nationality = nation; }
+void Character::setIsCulprit(bool value) { isCulprit = value; }
+
+bool Character::isInterviewed() const { return interviewed; }
+void Character::setInterviewed(bool value) { interviewed = value; }
+
+// victim and detective can't be accused
+bool Character::isSuspect() const
+{
+    return false;
+}
+
+// anyone can talk unless the child class has a limit
+bool Character::canBeInterviewed(int credibility) const
+{
+    return true;
+}
+
+// detective has no clue to give, so these two do nothing
+void Character::setClue(char letter, int position)
+{
+}
+
+Clue Character::getClue() const
+{
+    Clue empty;
+    empty.clueLetter = ' ';
+    empty.cluePosition = 0;
+    empty.clueRow = WORD_2;
+    return empty;
+}
+
+
+// ===== Victim (business owner) =====
+Victim::Victim(string name, string nation) : Character(name, "Victim", nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+}
+
+Victim::~Victim()
+{
+}
+
+// how the owner shows in the lists
+void Victim::display() const
+{
+    cout << characterName << " (Business Owner - Victim), " << nationality;
+}
+
+// owner talks only at credibility 80 or more
+bool Victim::canBeInterviewed(int credibility) const
+{
+    return credibility >= MIN_CREDIBILITY;
+}
+
+// letter and position for word 2
+void Victim::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+// puts the letter in a Clue so it can go to the board
+Clue Victim::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}
+
+
+// ===== Detective (the player) =====
+
+// racks get size 7 and 8 here
+Detective::Detective() : Character("", "Detective", ""),
+word1Rack(7), word2Rack(8)
+{
+    credibility = 0;
+    turns = 0;
+}
+
+Detective::Detective(string name, int startCredibility) : Character(name, "Detective", ""),
+word1Rack(7), word2Rack(8)
+{
+    credibility = startCredibility;
+    turns = 0;
+}
+
+Detective::~Detective()
+{
+}
+
+// getters
+int Detective::getCredibility() const { return credibility; }
+int Detective::getTurns() const { return turns; }
+
+// credibility can't go below 0
+void Detective::setCredibility(int value)
+{
+    if (value < 0)
+        value = 0;
+    credibility = value;
+}
+
+// engine counts the turns, detective just keeps the number
+void Detective::setTurns(int value)
+{
+    turns = value;
+}
+
+// used for penalties
+void Detective::reduceCredibility(int amount)
+{
+    setCredibility(credibility - amount);
+}
+
+// word 1 letters go in rack 1, word 2 letters in rack 2
+void Detective::storeClue(const Clue& clue)
+{
+    if (clue.clueRow == WORD_1)
+        word1Rack.addTile(clue.clueLetter, clue.cluePosition);
+    else
+        word2Rack.addTile(clue.clueLetter, clue.cluePosition);
+}
+
+string Detective::getRackLetters(WordRow row) const
+{
+    if (row == WORD_1)
+        return word1Rack.getLetters();
+    return word2Rack.getLetters();
+}
+
+// needed when we merge both racks
+const TileRack& Detective::getRack(WordRow row) const
+{
+    if (row == WORD_1)
+        return word1Rack;
+    return word2Rack;
+}
+
+void Detective::displayRacks() const
+{
+    cout << "Rack (Word 1): ";
+    word1Rack.displayRack();
+    cout << endl;
+    cout << "Rack (Word 2): ";
+    word2Rack.displayRack();
+    cout << endl;
+}
+
+void Detective::display() const
+{
+    cout << "Detective " << characterName << " | Credibility: " << credibility
+        << " | Turns used: " << turns;
+}
+
+
+// ===== Suspect and its 3 groups =====
+Suspect::Suspect(string name, string role, string nation) : Character(name, role, nation)
+{
+}
+
+Suspect::~Suspect()
+{
+}
+
+// all 7 suspects can be accused
+bool Suspect::isSuspect() const
+{
+    return true;
+}
+
+// these three only pass the data up to Suspect
+BusinessRelations::BusinessRelations(string name, string role, string nation)
+    : Suspect(name, role, nation)
+{
+}
+
+BusinessRelations::~BusinessRelations()
+{
+}
+
+HouseHelp::HouseHelp(string name, string role, string nation)
+    : Suspect(name, role, nation)
+{
+}
+
+HouseHelp::~HouseHelp()
+{
+}
+
+CloseRelations::CloseRelations(string name, string role, string nation)
+    : Suspect(name, role, nation)
+{
+}
+
+CloseRelations::~CloseRelations()
+{
+}
+
+
+// ===== Partner (used for both partners) =====
+
+// Suspect is a virtual base, so we call its constructor here
+Partner::Partner(string name, string role, string nation)
+    : Suspect(name, role, nation), BusinessRelations(name, role, nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+}
+
+Partner::~Partner()
+{
+}
+
+void Partner::display() const
+{
+    cout << characterName << " (" << characterRole << " - Business Relation), " << nationality;
+}
+
+// partners need 50 or more
+bool Partner::canBeInterviewed(int credibility) const
+{
+    return credibility >= MIN_CREDIBILITY;
+}
+
+void Partner::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+Clue Partner::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}
+
+
+// ===== PA (diamond problem) =====
+
+// because of virtual inheritance only one Suspect part is made
+PA::PA(string name, string nation)
+    : Suspect(name, "PA", nation),
+    BusinessRelations(name, "PA", nation),
+    CloseRelations(name, "PA", nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+}
+
+PA::~PA()
+{
+}
+
+void PA::display() const
+{
+    cout << characterName << " (PA - Business and Close Relation), " << nationality;
+}
+
+// PA talks at 35 or more
+bool PA::canBeInterviewed(int credibility) const
+{
+    return credibility >= MIN_CREDIBILITY;
+}
+
+void PA::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+Clue PA::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}
+
+
+// ===== Cook =====
+// house help can be interviewed anytime, so no credibility check
+Cook::Cook(string name, string nation) : HouseHelp(name, "Cook", nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+}
+
+Cook::~Cook()
+{
+}
+
+void Cook::display() const
+{
+    cout << characterName << " (Cook - House Help), " << nationality;
+}
+
+void Cook::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+Clue Cook::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}
+
+
+// ===== Guard =====
+Guard::Guard(string name, string nation) : HouseHelp(name, "Guard", nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+}
+
+Guard::~Guard()
+{
+}
+
+void Guard::display() const
+{
+    cout << characterName << " (Guard - House Help), " << nationality;
+}
+
+void Guard::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+Clue Guard::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}
+
+
+// ===== Servant =====
+Servant::Servant(string name, string nation) : HouseHelp(name, "Servant", nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+}
+
+Servant::~Servant()
+{
+}
+
+void Servant::display() const
+{
+    cout << characterName << " (Servant - House Help), " << nationality;
+}
+
+void Servant::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+Clue Servant::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}
+
+
+// ===== Child =====
+
+// age goes through setAge so it stays valid
+Child::Child(string name, string nation, int childAge)
+    : Suspect(name, "Child", nation), CloseRelations(name, "Child", nation)
+{
+    clueRowChar = WORD_2;
+    letterClueChar = ' ';
+    boardPosChar = 0;
+    age = MIN_AGE;
+    setAge(childAge);
+}
+
+Child::~Child()
+{
+}
+
+int Child::getAge() const
+{
+    return age;
+}
+
+// only 15 to 19 is allowed
+void Child::setAge(int childAge)
+{
+    if (childAge >= MIN_AGE && childAge <= MAX_AGE)
+        age = childAge;
+}
+
+void Child::display() const
+{
+    cout << characterName << " (Owner's Child - Close Relation, age " << age << ", panicked), "
+        << nationality;
+}
+
+// child is scared, needs 75 or more
+bool Child::canBeInterviewed(int credibility) const
+{
+    return credibility >= MIN_CREDIBILITY;
+}
+
+void Child::setClue(char letter, int position)
+{
+    letterClueChar = letter;
+    boardPosChar = position;
+}
+
+Clue Child::getClue() const
+{
+    Clue clue;
+    clue.clueLetter = letterClueChar;
+    clue.cluePosition = boardPosChar;
+    clue.clueRow = clueRowChar;
+    return clue;
+}

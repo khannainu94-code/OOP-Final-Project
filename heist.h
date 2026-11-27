@@ -174,4 +174,260 @@ public:
 };
 
 
+// ===== Character hierarchy (Module 3) =====
+
+// abstract base class of every person (Module 9)
+// display() is pure virtual so we can't make a plain Character object
+class Character
+{
+protected:
+    string characterName;
+    string characterRole;
+    string nationality;
+    bool isCulprit;
+    bool interviewed;    // already talked to or not
+
+public:
+    Character();
+    Character(string name, string role, string nation);
+    virtual ~Character();
+
+    // getters
+    string getName() const;
+    string getRole() const;
+    string getNationality() const;
+    bool getIsCulprit() const;
+
+    // setters
+    void setName(string name);
+    void setRole(string role);
+    void setNationality(string nation);
+    void setIsCulprit(bool value);
+
+    bool isInterviewed() const;
+    void setInterviewed(bool value);
+
+    // false here, Suspect returns true
+    virtual bool isSuspect() const;
+
+    // every child class must write its own
+    virtual void display() const = 0;
+
+    // each class can have its own credibility limit
+    virtual bool canBeInterviewed(int credibility) const;
+
+    // word 2 clue, detective has none
+    virtual void setClue(char letter, int position);
+    virtual Clue getClue() const;
+};
+
+
+// business owner, can be interviewed but is not a suspect
+class Victim : public Character
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+
+public:
+    static const int MIN_CREDIBILITY = 80;
+
+    Victim(string name, string nation);
+    ~Victim();
+
+    void display() const;
+    bool canBeInterviewed(int credibility) const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+
+// the player, keeps credibility, turns and two racks
+class Detective : public Character
+{
+private:
+    int credibility;
+    int turns;    // engine increases it
+    TileRack word1Rack;    // 7 letters from places
+    TileRack word2Rack;    // 8 letters from people
+
+public:
+    Detective();
+    Detective(string name, int startCredibility);
+    ~Detective();
+
+    int getCredibility() const;
+    int getTurns() const;
+    void setCredibility(int value);
+    void setTurns(int value);
+    void reduceCredibility(int amount);
+
+    void storeClue(const Clue& clue);
+    string getRackLetters(WordRow row) const;
+    const TileRack& getRack(WordRow row) const;
+    void displayRacks() const;
+    void display() const;
+};
+
+
+// parent of all 7 suspects, still abstract
+class Suspect : public Character
+{
+public:
+    Suspect(string name, string role, string nation);
+    virtual ~Suspect();
+
+    bool isSuspect() const;
+};
+
+
+// ----- 3 suspect groups -----
+// virtual inheritance here, so PA gets only one Suspect part (diamond problem)
+
+class BusinessRelations : virtual public Suspect
+{
+public:
+    BusinessRelations(string name, string role, string nation);
+    virtual ~BusinessRelations();
+};
+
+class HouseHelp : public Suspect
+{
+public:
+    HouseHelp(string name, string role, string nation);
+    virtual ~HouseHelp();
+};
+
+class CloseRelations : virtual public Suspect
+{
+public:
+    CloseRelations(string name, string role, string nation);
+    virtual ~CloseRelations();
+};
+
+
+// ----- business relations -----
+
+// one class for both partners
+class Partner : public BusinessRelations
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+
+public:
+    static const int MIN_CREDIBILITY = 50;
+
+    Partner(string name, string role, string nation);
+    ~Partner();
+
+    void display() const;
+    bool canBeInterviewed(int credibility) const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+// PA comes from both groups, this is the diamond
+class PA : public BusinessRelations, public CloseRelations
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+
+public:
+    static const int MIN_CREDIBILITY = 35;
+
+    PA(string name, string nation);
+    ~PA();
+
+    void display() const;
+    bool canBeInterviewed(int credibility) const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+
+// ----- house help, no credibility limit -----
+
+class Cook : public HouseHelp
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+
+public:
+    Cook(string name, string nation);
+    ~Cook();
+
+    void display() const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+class Guard : public HouseHelp
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+
+public:
+    Guard(string name, string nation);
+    ~Guard();
+
+    void display() const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+class Servant : public HouseHelp
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+
+public:
+    Servant(string name, string nation);
+    ~Servant();
+
+    void display() const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+
+// ----- close relations -----
+
+// owner's child, age 15 to 19
+class Child : public CloseRelations
+{
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+    int age;
+
+public:
+    static const int MIN_CREDIBILITY = 75;
+    static const int MIN_AGE = 15;
+    static const int MAX_AGE = 19;
+
+    Child(string name, string nation, int childAge);
+    ~Child();
+
+    int getAge() const;
+    void setAge(int childAge);
+
+    void display() const;
+    bool canBeInterviewed(int credibility) const;
+    void setClue(char letter, int position);
+    Clue getClue() const;
+};
+
+
 #endif

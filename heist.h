@@ -430,4 +430,71 @@ public:
 };
 
 
+// ===== Cottage (Module 4) =====
+// holds the 7 places of the cottage
+class Cottage
+{
+private:
+    Location** locations;    // array of pointers, each one points to a new Location
+    int locationCount;
+
+    void checkIndex(int index) const;
+
+public:
+    static const int TOTAL_LOCATIONS = 7;
+
+    // what searchLocation() returns
+    static const int NEW_CLUE = 1;
+    static const int OLD_CLUE = 0;
+    static const int GO_BACK = -1;
+
+    Cottage();
+    Cottage(const Cottage& other);
+    Cottage& operator=(const Cottage& other);
+    ~Cottage();
+
+    void setLocation(int index, string name, char letter, int position);
+    int searchLocation(int index, Clue& foundClue);
+    void displayLocations() const;
+    int getLocationCount() const;
+    bool isSearched(int index) const;
+};
+
+
+// ===== Scrabble (Module 4) =====
+// jagged board, row 1 has 7 tiles and row 2 has 8
+class Scrabble
+{
+private:
+    Tile** board;    // board[0] = word 1 row, board[1] = word 2 row
+    string targetWord1;    // from clue.txt
+    string targetWord2;
+
+    void allocateBoard();
+    void freeBoard();
+
+public:
+    static const int TOTAL_ROWS = 2;
+    static const int WORD1_SIZE = 7;
+    static const int WORD2_SIZE = 8;
+
+    Scrabble();
+    Scrabble(const Scrabble& other);
+    Scrabble& operator=(const Scrabble& other);
+    ~Scrabble();
+
+    int getRowSize(WordRow row) const;
+    void setTargetWords(string word1, string word2);
+    string getTargetWord(WordRow row) const;
+
+    void placeLetter(const Clue& clue);
+    char revealLetter(WordRow row, int position) const;
+    bool isRowComplete(WordRow row) const;
+    string getFormedWord(WordRow row) const;
+
+    void displayWord(WordRow row) const;
+    void displayBoard() const;
+};
+
+
 #endif

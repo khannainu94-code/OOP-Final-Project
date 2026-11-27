@@ -428,14 +428,14 @@ Clue Victim::getClue() const
 
 // racks get size 7 and 8 here
 Detective::Detective() : Character("", "Detective", ""),
-word1Rack(7), word2Rack(8)
+word1Rack(Scrabble::WORD1_SIZE), word2Rack(Scrabble::WORD2_SIZE)
 {
     credibility = 0;
     turns = 0;
 }
 
 Detective::Detective(string name, int startCredibility) : Character(name, "Detective", ""),
-word1Rack(7), word2Rack(8)
+word1Rack(Scrabble::WORD1_SIZE), word2Rack(Scrabble::WORD2_SIZE)
 {
     credibility = startCredibility;
     turns = 0;
@@ -794,4 +794,316 @@ Clue Child::getClue() const
     clue.cluePosition = boardPosChar;
     clue.clueRow = clueRowChar;
     return clue;
+}
+
+
+// ===== Cottage =====
+
+// 7 empty places, each one made with new
+Cottage::Cottage()
+{
+    locationCount = TOTAL_LOCATIONS;
+    locations = new Location*[locationCount];
+
+    for (int i = 0; i < locationCount; i++)
+    {
+        locations[i] = new Location;
+        locations[i]->locName = "";
+        locations[i]->letterClueLoc = ' ';
+        locations[i]->boardPosLoc = 0;
+        locations[i]->locRow = WORD_1;
+        locations[i]->locSearchFlag = false;
+    }
+}
+
+// deep copy, a new Location is made for every place
+Cottage::Cottage(const Cottage& other)
+{
+    locationCount = other.locationCount;
+    locations = new Location*[locationCount];
+
+    for (int i = 0; i < locationCount; i++)
+    {
+        locations[i] = new Location;
+        *locations[i] = *other.locations[i];
+    }
+}
+
+// delete the old places first, then deep copy
+Cottage& Cottage::operator=(const Cottage& other)
+{
+    if (this != &other)
+    {
+        for (int i = 0; i < locationCount; i++)
+            delete locations[i];
+        delete[] locations;
+
+        locationCount = other.locationCount;
+        locations = new Location*[locationCount];
+
+        for (int i = 0; i < locationCount; i++)
+        {
+            locations[i] = new Location;
+            *locations[i] = *other.locations[i];
+        }
+    }
+    return *this;
+}
+
+// deletes each location and then the array
+Cottage::~Cottage()
+{
+    for (int i = 0; i < locationCount; i++)
+        delete locations[i];
+    delete[] locations;
+}
+
+// stops wrong location numbers
+void Cottage::checkIndex(int index) const
+{
+    if (index < 0 || index >= locationCount)
+        throw InvalidInputException("Location number must be from 1 to 7.");
+}
+
+// fills one place with data from the file
+void Cottage::setLocation(int index, string name, char letter, int position)
+{
+    checkIndex(index);
+    locations[index]->locName = name;
+    locations[index]->letterClueLoc = letter;
+    locations[index]->boardPosLoc = position;
+    locations[index]->locRow = WORD_1;
+    locations[index]->locSearchFlag = false;
+}
+
+// asks Y/N first. returns NEW_CLUE on the first search,
+// OLD_CLUE if searched again and GO_BACK if the player says no
+int Cottage::searchLocation(int index, Clue& foundClue)
+{
+    checkIndex(index);
+    Location* place = locations[index];
+
+    if (place->locSearchFlag)
+    {
+        cout << "You have already Searched the " << place->locName << "." << endl;
+        if (!askYesNo("Do you want to search it again? (Y/N): "))
+            return GO_BACK;
+
+        cout << "Letter " << place->letterClueLoc << " was found here at position "
+            << place->boardPosLoc << " of Word 1." << endl;
+        return OLD_CLUE;
+    }
+
+    cout << "You have NOT Searched the " << place->locName << " yet." << endl;
+    if (!askYesNo("Search? (Y/N): "))
+        return GO_BACK;
+
+    place->locSearchFlag = true;
+    foundClue.clueLetter = place->letterClueLoc;
+    foundClue.cluePosition = place->boardPosLoc;
+    foundClue.clueRow = place->locRow;
+    return NEW_CLUE;
+}
+
+// list of places with their status
+void Cottage::displayLocations() const
+{
+    for (int i = 0; i < locationCount; i++)
+    {
+        cout << "[" << i + 1 << "] " << locations[i]->locName << " - ";
+        if (locations[i]->locSearchFlag)
+            cout << "Searched" << endl;
+        else
+            cout << "NOT Searched" << endl;
+    }
+}
+
+int Cottage::getLocationCount() const
+{
+    return locationCount;
+}
+
+bool Cottage::isSearched(int index) const
+{
+    checkIndex(index);
+    return locations[index]->locSearchFlag;
+}
+
+
+// ===== Scrabble board =====
+
+// jagged board: row 1 gets 7 tiles, row 2 gets 8 tiles
+void Scrabble::allocateBoard()
+{
+    board = new Tile*[TOTAL_ROWS];
+    board[0] = new Tile[WORD1_SIZE];
+    board[1] = new Tile[WORD2_SIZE];
+
+    for (int r = 0; r < TOTAL_ROWS; r++)
+    {
+        int size = getRowSize((WordRow)r);
+        for (int c = 0; c < size; c++)
+        {
+            board[r][c].tileLetter = ' ';
+            board[r][c].filled = false;
+        }
+    }
+}
+
+// deletes both rows and then the row array
+void Scrabble::freeBoard()
+{
+    for (int r = 0; r < TOTAL_ROWS; r++)
+        delete[] board[r];
+    delete[] board;
+}
+
+Scrabble::Scrabble()
+{
+    targetWord1 = "";
+    targetWord2 = "";
+    allocateBoard();
+}
+
+// deep copy of both rows
+Scrabble::Scrabble(const Scrabble& other)
+{
+    targetWord1 = other.targetWord1;
+    targetWord2 = other.targetWord2;
+    allocateBoard();
+
+    for (int r = 0; r < TOTAL_ROWS; r++)
+    {
+        int size = getRowSize((WordRow)r);
+        for (int c = 0; c < size; c++)
+            board[r][c] = other.board[r][c];
+    }
+}
+
+// free the old board first, then deep copy
+Scrabble& Scrabble::operator=(const Scrabble& other)
+{
+    if (this != &other)
+    {
+        freeBoard();
+        targetWord1 = other.targetWord1;
+        targetWord2 = other.targetWord2;
+        allocateBoard();
+
+        for (int r = 0; r < TOTAL_ROWS; r++)
+        {
+            int size = getRowSize((WordRow)r);
+            for (int c = 0; c < size; c++)
+                board[r][c] = other.board[r][c];
+        }
+    }
+    return *this;
+}
+
+Scrabble::~Scrabble()
+{
+    freeBoard();
+}
+
+int Scrabble::getRowSize(WordRow row) const
+{
+    if (row == WORD_1)
+        return WORD1_SIZE;
+    return WORD2_SIZE;
+}
+
+// correct words from clue.txt, must be 7 and 8 letters
+void Scrabble::setTargetWords(string word1, string word2)
+{
+    if ((int)word1.length() != WORD1_SIZE)
+        throw InvalidWordException(word1);
+    if ((int)word2.length() != WORD2_SIZE)
+        throw InvalidWordException(word2);
+
+    targetWord1 = word1;
+    targetWord2 = word2;
+}
+
+string Scrabble::getTargetWord(WordRow row) const
+{
+    if (row == WORD_1)
+        return targetWord1;
+    return targetWord2;
+}
+
+// position starts from 1, so index = position - 1
+void Scrabble::placeLetter(const Clue& clue)
+{
+    int size = getRowSize(clue.clueRow);
+    int index = clue.cluePosition - 1;
+
+    if (index < 0 || index >= size)
+        throw InvalidPositionException("letter position must be from 1 to " + string(1, (char)('0' + size)) + ".");
+
+    if (board[clue.clueRow][index].filled)
+        throw SlotFilledException(clue.cluePosition);
+
+    board[clue.clueRow][index].tileLetter = clue.clueLetter;
+    board[clue.clueRow][index].filled = true;
+}
+
+// gives back a letter that is already placed
+char Scrabble::revealLetter(WordRow row, int position) const
+{
+    int index = position - 1;
+    if (index < 0 || index >= getRowSize(row))
+        throw InvalidPositionException("this position is not on the board.");
+
+    if (!board[row][index].filled)
+        throw InvalidPositionException("no letter has been placed at this position yet.");
+
+    return board[row][index].tileLetter;
+}
+
+// true when every slot has a letter
+bool Scrabble::isRowComplete(WordRow row) const
+{
+    int size = getRowSize(row);
+    for (int c = 0; c < size; c++)
+    {
+        if (!board[row][c].filled)
+            return false;
+    }
+    return true;
+}
+
+// makes the word from a full row
+string Scrabble::getFormedWord(WordRow row) const
+{
+    if (!isRowComplete(row))
+        throw IncompleteWordException();
+
+    string word = "";
+    int size = getRowSize(row);
+    for (int c = 0; c < size; c++)
+        word += board[row][c].tileLetter;
+    return word;
+}
+
+// prints one row
+void Scrabble::displayWord(WordRow row) const
+{
+    int size = getRowSize(row);
+    for (int c = 0; c < size; c++)
+        cout << "[" << board[row][c].tileLetter << "] ";
+
+    if (isRowComplete(row))
+        cout << " COMPLETE";
+}
+
+// prints both rows of the board
+void Scrabble::displayBoard() const
+{
+    cout << "Scrabble:" << endl;
+    cout << " Word 1: ";
+    displayWord(WORD_1);
+    cout << endl;
+    cout << " Word 2: ";
+    displayWord(WORD_2);
+    cout << endl;
 }

@@ -142,6 +142,93 @@ public:
 };
 
 
+template <class T>
+// ===== DynamicArray<T> (Module 8) =====
+// works for any type, does new/delete and deep copy by itself
+// templates have to be written fully in the header
+class DynamicArray
+{
+private:
+    T* data;
+    int size;
+
+public:
+    DynamicArray(int n = 0);
+    DynamicArray(const DynamicArray<T>& other);    // deep copy
+    DynamicArray<T>& operator=(const DynamicArray<T>& other);
+    ~DynamicArray();
+
+    T& operator[](int index);
+    const T& operator[](int index) const;
+    int getSize() const;
+};
+
+template <class T>
+// array of n elements
+DynamicArray<T>::DynamicArray(int n)
+{
+    if (n < 0)
+        n = 0;
+    size = n;
+    data = new T[size];
+}
+
+template <class T>
+// copy constructor, new memory then copy each element
+DynamicArray<T>::DynamicArray(const DynamicArray<T>& other)
+{
+    size = other.size;
+    data = new T[size];
+    for (int i = 0; i < size; i++)
+        data[i] = other.data[i];
+}
+
+template <class T>
+// free old memory first, then copy
+DynamicArray<T>& DynamicArray<T>::operator=(const DynamicArray<T>& other)
+{
+    if (this != &other)
+    {
+        delete[] data;
+        size = other.size;
+        data = new T[size];
+        for (int i = 0; i < size; i++)
+            data[i] = other.data[i];
+    }
+    return *this;
+}
+
+template <class T>
+DynamicArray<T>::~DynamicArray()
+{
+    delete[] data;
+}
+
+template <class T>
+// [] with a range check
+T& DynamicArray<T>::operator[](int index)
+{
+    if (index < 0 || index >= size)
+        throw InvalidPositionException("Array index is out of range.");
+    return data[index];
+}
+
+template <class T>
+// const version of []
+const T& DynamicArray<T>::operator[](int index) const
+{
+    if (index < 0 || index >= size)
+        throw InvalidPositionException("Array index is out of range.");
+    return data[index];
+}
+
+template <class T>
+int DynamicArray<T>::getSize() const
+{
+    return size;
+}
+
+
 // ===== helpers for reading the text files =====
 string trimText(string text);
 int splitLine(string line, string parts[], int maxParts);
@@ -154,8 +241,12 @@ bool askYesNo(string question);
 class TileRack
 {
 private:
-    Tile* tiles;    // dynamic array of tiles
-    int* positions;    // board position of each tile
+    // old raw DMA members (before Module 8), kept as comment
+    // Tile* tiles;
+    // int* positions;
+
+    DynamicArray<Tile> tiles;    // Module 8 version
+    DynamicArray<int> positions;
     int capacity;    // max letters
     int count;    // letters stored so far
 
@@ -438,7 +529,10 @@ public:
 class Cottage
 {
 private:
-    Location** locations;    // array of pointers, each one points to a new Location
+    // old raw DMA members (before Module 8), kept as comment
+    // Location** locations;
+
+    DynamicArray<Location> locations;    // Module 8 version
     int locationCount;
 
     void checkIndex(int index) const;
@@ -469,12 +563,17 @@ public:
 class Scrabble
 {
 private:
-    Tile** board;    // board[0] = word 1 row, board[1] = word 2 row
+    // old raw DMA members (before Module 8), kept as comment
+    // Tile** board;
+    // void allocateBoard();
+    // void freeBoard();
+
+    // new jagged board made with the template (Module 8)
+    DynamicArray< DynamicArray<Tile> > board;
     string targetWord1;    // from clue.txt
     string targetWord2;
 
-    void allocateBoard();
-    void freeBoard();
+    void makeEmptyBoard();
 
 public:
     static const int TOTAL_ROWS = 2;
@@ -500,8 +599,6 @@ public:
 };
 
 
-<<<<<<< HEAD
-=======
 // ===== Leader/Score Board (Module 6) =====
 // saves each game in scoreBoard.txt and shows the old ones
 // line format: Detective|Result|Credibility|Turns_Left|Culprit|Date
@@ -522,7 +619,6 @@ public:
 };
 
 
->>>>>>> 11e3be0 (Module 7 :update heist.cpp ,heist.h,main.cpp)
 // ===== GameEngine (Module 2) =====
 // runs the whole game
 class GameEngine
@@ -532,11 +628,8 @@ private:
     Cottage cottage;
     Scrabble scrabble;
 
-<<<<<<< HEAD
-=======
     ScoreBoard* scoreBoard;    // made in main()
 
->>>>>>> 11e3be0 (Module 7 :update heist.cpp ,heist.h,main.cpp)
     Character** people;    // victim + 7 suspects
     int peopleCount;
 
@@ -586,10 +679,7 @@ public:
     GameEngine();
     ~GameEngine();
 
-<<<<<<< HEAD
-=======
     void setScoreBoard(ScoreBoard* board);
->>>>>>> 11e3be0 (Module 7 :update heist.cpp ,heist.h,main.cpp)
     void startUp();
     void run();
 };

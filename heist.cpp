@@ -179,7 +179,9 @@ bool askYesNo(string question)
 
 // ===== TileRack =====
 
-// empty rack with room for cap letters
+// old version with raw new/delete, kept as comment (Module 8 says don't delete it)
+/*
+
 TileRack::TileRack(int cap)
 {
     if (cap <= 0)
@@ -197,7 +199,6 @@ TileRack::TileRack(int cap)
     }
 }
 
-// deep copy, new arrays are made and every value is copied
 TileRack::TileRack(const TileRack& other)
 {
     capacity = other.capacity;
@@ -212,7 +213,6 @@ TileRack::TileRack(const TileRack& other)
     }
 }
 
-// free the old arrays first, then deep copy
 TileRack& TileRack::operator=(const TileRack& other)
 {
     if (this != &other)
@@ -234,11 +234,53 @@ TileRack& TileRack::operator=(const TileRack& other)
     return *this;
 }
 
-// frees both arrays
 TileRack::~TileRack()
 {
     delete[] tiles;
     delete[] positions;
+}
+*/
+
+
+// new version with DynamicArray (Module 8)
+
+// empty rack with room for cap letters
+TileRack::TileRack(int cap) : tiles(cap > 0 ? cap : 1), positions(cap > 0 ? cap : 1)
+{
+    capacity = tiles.getSize();
+    count = 0;
+
+    for (int i = 0; i < capacity; i++)
+    {
+        tiles[i].tileLetter = ' ';
+        tiles[i].filled = false;
+        positions[i] = 0;
+    }
+}
+
+// deep copy, DynamicArray copies its own data
+TileRack::TileRack(const TileRack& other) : tiles(other.tiles), positions(other.positions)
+{
+    capacity = other.capacity;
+    count = other.count;
+}
+
+// same deep copy for assignment
+TileRack& TileRack::operator=(const TileRack& other)
+{
+    if (this != &other)
+    {
+        tiles = other.tiles;
+        positions = other.positions;
+        capacity = other.capacity;
+        count = other.count;
+    }
+    return *this;
+}
+
+// DynamicArray frees the memory by itself
+TileRack::~TileRack()
+{
 }
 
 // adds the letter at the end, error if the rack is full
@@ -802,11 +844,13 @@ Clue Child::getClue() const
 
 // ===== Cottage =====
 
-// 7 empty places, each one made with new
+// old version with an array of pointers (before Module 8)
+/*
+
 Cottage::Cottage()
 {
     locationCount = TOTAL_LOCATIONS;
-    locations = new Location * [locationCount];
+    locations = new Location*[locationCount];
 
     for (int i = 0; i < locationCount; i++)
     {
@@ -819,11 +863,10 @@ Cottage::Cottage()
     }
 }
 
-// deep copy, a new Location is made for every place
 Cottage::Cottage(const Cottage& other)
 {
     locationCount = other.locationCount;
-    locations = new Location * [locationCount];
+    locations = new Location*[locationCount];
 
     for (int i = 0; i < locationCount; i++)
     {
@@ -832,7 +875,6 @@ Cottage::Cottage(const Cottage& other)
     }
 }
 
-// delete the old places first, then deep copy
 Cottage& Cottage::operator=(const Cottage& other)
 {
     if (this != &other)
@@ -842,7 +884,7 @@ Cottage& Cottage::operator=(const Cottage& other)
         delete[] locations;
 
         locationCount = other.locationCount;
-        locations = new Location * [locationCount];
+        locations = new Location*[locationCount];
 
         for (int i = 0; i < locationCount; i++)
         {
@@ -853,12 +895,52 @@ Cottage& Cottage::operator=(const Cottage& other)
     return *this;
 }
 
-// deletes each location and then the array
 Cottage::~Cottage()
 {
     for (int i = 0; i < locationCount; i++)
         delete locations[i];
     delete[] locations;
+}
+*/
+
+
+// new version with DynamicArray<Location>
+
+// 7 empty places, real data comes from locations.txt
+Cottage::Cottage() : locations(TOTAL_LOCATIONS)
+{
+    locationCount = TOTAL_LOCATIONS;
+
+    for (int i = 0; i < locationCount; i++)
+    {
+        locations[i].locName = "";
+        locations[i].letterClueLoc = ' ';
+        locations[i].boardPosLoc = 0;
+        locations[i].locRow = WORD_1;
+        locations[i].locSearchFlag = false;
+    }
+}
+
+// deep copy through DynamicArray
+Cottage::Cottage(const Cottage& other) : locations(other.locations)
+{
+    locationCount = other.locationCount;
+}
+
+// assignment, also a deep copy
+Cottage& Cottage::operator=(const Cottage& other)
+{
+    if (this != &other)
+    {
+        locations = other.locations;
+        locationCount = other.locationCount;
+    }
+    return *this;
+}
+
+// nothing to free by hand now
+Cottage::~Cottage()
+{
 }
 
 // stops wrong location numbers
@@ -872,11 +954,11 @@ void Cottage::checkIndex(int index) const
 void Cottage::setLocation(int index, string name, char letter, int position)
 {
     checkIndex(index);
-    locations[index]->locName = name;
-    locations[index]->letterClueLoc = letter;
-    locations[index]->boardPosLoc = position;
-    locations[index]->locRow = WORD_1;
-    locations[index]->locSearchFlag = false;
+    locations[index].locName = name;
+    locations[index].letterClueLoc = letter;
+    locations[index].boardPosLoc = position;
+    locations[index].locRow = WORD_1;
+    locations[index].locSearchFlag = false;
 }
 
 // asks Y/N first. returns NEW_CLUE on the first search,
@@ -884,27 +966,27 @@ void Cottage::setLocation(int index, string name, char letter, int position)
 int Cottage::searchLocation(int index, Clue& foundClue)
 {
     checkIndex(index);
-    Location* place = locations[index];
+    Location& place = locations[index];
 
-    if (place->locSearchFlag)
+    if (place.locSearchFlag)
     {
-        cout << "You have already Searched the " << place->locName << "." << endl;
+        cout << "You have already Searched the " << place.locName << "." << endl;
         if (!askYesNo("Do you want to search it again? (Y/N): "))
             return GO_BACK;
 
-        cout << "Letter " << place->letterClueLoc << " was found here at position "
-            << place->boardPosLoc << " of Word 1." << endl;
+        cout << "Letter " << place.letterClueLoc << " was found here at position "
+            << place.boardPosLoc << " of Word 1." << endl;
         return OLD_CLUE;
     }
 
-    cout << "You have NOT Searched the " << place->locName << " yet." << endl;
+    cout << "You have NOT Searched the " << place.locName << " yet." << endl;
     if (!askYesNo("Search? (Y/N): "))
         return GO_BACK;
 
-    place->locSearchFlag = true;
-    foundClue.clueLetter = place->letterClueLoc;
-    foundClue.cluePosition = place->boardPosLoc;
-    foundClue.clueRow = place->locRow;
+    place.locSearchFlag = true;
+    foundClue.clueLetter = place.letterClueLoc;
+    foundClue.cluePosition = place.boardPosLoc;
+    foundClue.clueRow = place.locRow;
     return NEW_CLUE;
 }
 
@@ -913,8 +995,8 @@ void Cottage::displayLocations() const
 {
     for (int i = 0; i < locationCount; i++)
     {
-        cout << "[" << i + 1 << "] " << locations[i]->locName << " - ";
-        if (locations[i]->locSearchFlag)
+        cout << "[" << i + 1 << "] " << locations[i].locName << " - ";
+        if (locations[i].locSearchFlag)
             cout << "Searched" << endl;
         else
             cout << "NOT Searched" << endl;
@@ -929,16 +1011,18 @@ int Cottage::getLocationCount() const
 bool Cottage::isSearched(int index) const
 {
     checkIndex(index);
-    return locations[index]->locSearchFlag;
+    return locations[index].locSearchFlag;
 }
 
 
 // ===== Scrabble board =====
 
-// jagged board: row 1 gets 7 tiles, row 2 gets 8 tiles
+// old jagged array with new/delete (before Module 8)
+/*
+
 void Scrabble::allocateBoard()
 {
-    board = new Tile * [TOTAL_ROWS];
+    board = new Tile*[TOTAL_ROWS];
     board[0] = new Tile[WORD1_SIZE];
     board[1] = new Tile[WORD2_SIZE];
 
@@ -953,7 +1037,6 @@ void Scrabble::allocateBoard()
     }
 }
 
-// deletes both rows and then the row array
 void Scrabble::freeBoard()
 {
     for (int r = 0; r < TOTAL_ROWS; r++)
@@ -968,7 +1051,6 @@ Scrabble::Scrabble()
     allocateBoard();
 }
 
-// deep copy of both rows
 Scrabble::Scrabble(const Scrabble& other)
 {
     targetWord1 = other.targetWord1;
@@ -983,7 +1065,6 @@ Scrabble::Scrabble(const Scrabble& other)
     }
 }
 
-// free the old board first, then deep copy
 Scrabble& Scrabble::operator=(const Scrabble& other)
 {
     if (this != &other)
@@ -1006,6 +1087,55 @@ Scrabble& Scrabble::operator=(const Scrabble& other)
 Scrabble::~Scrabble()
 {
     freeBoard();
+}
+*/
+
+
+// new version with DynamicArray, row 1 = 7 tiles, row 2 = 8 tiles
+void Scrabble::makeEmptyBoard()
+{
+    board = DynamicArray< DynamicArray<Tile> >(TOTAL_ROWS);
+    board[WORD_1] = DynamicArray<Tile>(WORD1_SIZE);
+    board[WORD_2] = DynamicArray<Tile>(WORD2_SIZE);
+
+    for (int r = 0; r < TOTAL_ROWS; r++)
+    {
+        for (int c = 0; c < board[r].getSize(); c++)
+        {
+            board[r][c].tileLetter = ' ';
+            board[r][c].filled = false;
+        }
+    }
+}
+
+Scrabble::Scrabble()
+{
+    targetWord1 = "";
+    targetWord2 = "";
+    makeEmptyBoard();
+}
+
+// deep copy of both rows
+Scrabble::Scrabble(const Scrabble& other) : board(other.board)
+{
+    targetWord1 = other.targetWord1;
+    targetWord2 = other.targetWord2;
+}
+
+Scrabble& Scrabble::operator=(const Scrabble& other)
+{
+    if (this != &other)
+    {
+        board = other.board;
+        targetWord1 = other.targetWord1;
+        targetWord2 = other.targetWord2;
+    }
+    return *this;
+}
+
+// DynamicArray cleans up
+Scrabble::~Scrabble()
+{
 }
 
 int Scrabble::getRowSize(WordRow row) const

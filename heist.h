@@ -4,6 +4,9 @@
 #ifndef HEIST_H
 #define HEIST_H
 
+// without this visual studio won't allow localtime() (used for the date)
+#define _CRT_SECURE_NO_WARNINGS
+
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -497,6 +500,29 @@ public:
 };
 
 
+<<<<<<< HEAD
+=======
+// ===== Leader/Score Board (Module 6) =====
+// saves each game in scoreBoard.txt and shows the old ones
+// line format: Detective|Result|Credibility|Turns_Left|Culprit|Date
+class ScoreBoard
+{
+private:
+    string fileName;
+
+    void printField(string text, int width) const;
+
+public:
+    ScoreBoard(string file = "scoreBoard.txt");
+
+    void addScore(string detectiveName, string result, int credibility,
+        int turnsLeft, string culprit);
+    void displayScores() const;
+    string getTodayDate() const;
+};
+
+
+>>>>>>> 11e3be0 (Module 7 :update heist.cpp ,heist.h,main.cpp)
 // ===== GameEngine (Module 2) =====
 // runs the whole game
 class GameEngine
@@ -506,6 +532,11 @@ private:
     Cottage cottage;
     Scrabble scrabble;
 
+<<<<<<< HEAD
+=======
+    ScoreBoard* scoreBoard;    // made in main()
+
+>>>>>>> 11e3be0 (Module 7 :update heist.cpp ,heist.h,main.cpp)
     Character** people;    // victim + 7 suspects
     int peopleCount;
 
@@ -555,6 +586,10 @@ public:
     GameEngine();
     ~GameEngine();
 
+<<<<<<< HEAD
+=======
+    void setScoreBoard(ScoreBoard* board);
+>>>>>>> 11e3be0 (Module 7 :update heist.cpp ,heist.h,main.cpp)
     void startUp();
     void run();
 };

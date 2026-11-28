@@ -6,7 +6,10 @@ int main()
     // so a different culprit gets picked every time we run
     srand((unsigned int)time(0));
 
+    ScoreBoard scoreBoard("scoreBoard.txt");
+
     GameEngine game;
+    game.setScoreBoard(&scoreBoard);
 
     // load all the text files before showing the menu
     try

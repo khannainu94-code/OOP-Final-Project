@@ -806,7 +806,7 @@ Clue Child::getClue() const
 Cottage::Cottage()
 {
     locationCount = TOTAL_LOCATIONS;
-    locations = new Location*[locationCount];
+    locations = new Location * [locationCount];
 
     for (int i = 0; i < locationCount; i++)
     {
@@ -823,7 +823,7 @@ Cottage::Cottage()
 Cottage::Cottage(const Cottage& other)
 {
     locationCount = other.locationCount;
-    locations = new Location*[locationCount];
+    locations = new Location * [locationCount];
 
     for (int i = 0; i < locationCount; i++)
     {
@@ -842,7 +842,7 @@ Cottage& Cottage::operator=(const Cottage& other)
         delete[] locations;
 
         locationCount = other.locationCount;
-        locations = new Location*[locationCount];
+        locations = new Location * [locationCount];
 
         for (int i = 0; i < locationCount; i++)
         {
@@ -938,7 +938,7 @@ bool Cottage::isSearched(int index) const
 // jagged board: row 1 gets 7 tiles, row 2 gets 8 tiles
 void Scrabble::allocateBoard()
 {
-    board = new Tile*[TOTAL_ROWS];
+    board = new Tile * [TOTAL_ROWS];
     board[0] = new Tile[WORD1_SIZE];
     board[1] = new Tile[WORD2_SIZE];
 
@@ -1112,6 +1112,114 @@ void Scrabble::displayBoard() const
 }
 
 
+// ===== Leader/Score Board (Module 6) =====
+ScoreBoard::ScoreBoard(string file)
+{
+    fileName = file;
+}
+
+// adds spaces after the text so the columns line up
+void ScoreBoard::printField(string text, int width) const
+{
+    cout << text;
+    for (int i = (int)text.length(); i < width; i++)
+        cout << " ";
+}
+
+// date like 22-11-26
+string ScoreBoard::getTodayDate() const
+{
+    time_t now = time(0);
+    tm* today = localtime(&now);
+
+    int day = today->tm_mday;
+    int month = today->tm_mon + 1;
+    int year = today->tm_year % 100;
+
+    string date = "";
+    date += (char)('0' + day / 10);
+    date += (char)('0' + day % 10);
+    date += '-';
+    date += (char)('0' + month / 10);
+    date += (char)('0' + month % 10);
+    date += '-';
+    date += (char)('0' + year / 10);
+    date += (char)('0' + year % 10);
+    return date;
+}
+
+// adds one line at the end, writes the heading too if the file is new
+void ScoreBoard::addScore(string detectiveName, string result, int credibility,
+    int turnsLeft, string culprit)
+{
+    bool fileExists = false;
+    ifstream check(fileName.c_str());
+    if (check)
+        fileExists = true;
+    check.close();
+
+    ofstream file(fileName.c_str(), ios::app);
+    if (!file)
+        throw FileNotFoundException(fileName);
+
+    if (!fileExists)
+        file << "Detective|Result|Credibility|Turns_Left|Culprit|Date" << endl;
+
+    file << detectiveName << "|" << result << "|" << credibility << "|";
+    if (turnsLeft < 10)
+        file << "0";    // so 5 becomes 05
+    file << turnsLeft << "|" << culprit << "|" << getTodayDate() << endl;
+    file.close();
+}
+
+// all old games in a table
+void ScoreBoard::displayScores() const
+{
+    ifstream file(fileName.c_str());
+    if (!file)
+        throw FileNotFoundException(fileName);
+
+    string line;
+    getline(file, line);    // skip the heading
+
+    cout << "------------------------ LEADER/SCORE BOARD ------------------------" << endl;
+    printField("Detective", 18);
+    printField("Result", 8);
+    printField("Credibility", 13);
+    printField("Turns_Left", 12);
+    printField("Culprit", 12);
+    cout << "Date" << endl;
+    cout << "--------------------------------------------------------------------" << endl;
+
+    int games = 0;
+    while (getline(file, line))
+    {
+        if (trimText(line).length() == 0)
+            continue;
+
+        string parts[6];
+        if (splitLine(line, parts, 6) != 6)
+        {
+            file.close();
+            throw FileCorruptException(fileName, "each line needs 6 columns");
+        }
+
+        printField(parts[0], 18);
+        printField(parts[1], 8);
+        printField(parts[2], 13);
+        printField(parts[3], 12);
+        printField(parts[4], 12);
+        cout << parts[5] << endl;
+        games++;
+    }
+    file.close();
+
+    if (games == 0)
+        cout << "No games have been played yet." << endl;
+    cout << "--------------------------------------------------------------------" << endl;
+}
+
+
 // ===== GameEngine =====
 
 GameEngine::GameEngine()
@@ -1121,7 +1229,14 @@ GameEngine::GameEngine()
     state = MENU;
     culpritColumn = 0;
     culpritRole = "";
+    scoreBoard = NULL;
     setDefaultRules();
+}
+
+// connects the score board that is made in main()
+void GameEngine::setScoreBoard(ScoreBoard* board)
+{
+    scoreBoard = board;
 }
 
 GameEngine::~GameEngine()
@@ -1579,7 +1694,10 @@ void GameEngine::run()
             startNewGame();
             break;
         case LEADER_BOARD:
-            cout << "Leader/Score Board is added in the next module." << endl << endl;
+            if (scoreBoard == NULL)
+                throw GameException("Score board is not connected to the game engine.");
+            scoreBoard->displayScores();
+            cout << endl;
             break;
         case ABOUT:
             showAbout();

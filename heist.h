@@ -526,6 +526,8 @@ public:
 
 // ===== Cottage (Module 4) =====
 // holds the 7 places of the cottage
+// aggregation (Module 10): cottage has an array of Location, a Location is just
+// the data of a place from locations.txt
 class Cottage
 {
 private:
@@ -624,11 +626,16 @@ public:
 class GameEngine
 {
 private:
+    // composition (Module 10): engine owns these, they are made
+    // and destroyed together with the engine
     Detective detective;
     Cottage cottage;
     Scrabble scrabble;
+    TileRack clueRack;    // both racks merged
 
-    ScoreBoard* scoreBoard;    // made in main()
+    // association (Module 10): score board is made in main(),
+    // engine only keeps its address and uses it
+    ScoreBoard* scoreBoard;
 
     Character** people;    // victim + 7 suspects
     int peopleCount;
@@ -672,6 +679,7 @@ private:
     string askDetectiveName();
     void startNewGame();
     void showGameStatus() const;
+    void displayPeople() const;
     MenuChoice showMainMenu();
 
 

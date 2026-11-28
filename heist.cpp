@@ -1352,7 +1352,8 @@ void ScoreBoard::displayScores() const
 
 // ===== GameEngine =====
 
-GameEngine::GameEngine()
+// clueRack gets its real size when the racks are merged
+GameEngine::GameEngine() : clueRack(1)
 {
     people = NULL;
     peopleCount = 0;
@@ -1363,7 +1364,7 @@ GameEngine::GameEngine()
     setDefaultRules();
 }
 
-// connects the score board that is made in main()
+// association, the engine only keeps the pointer
 void GameEngine::setScoreBoard(ScoreBoard* board)
 {
     scoreBoard = board;
@@ -1753,6 +1754,7 @@ void GameEngine::startNewGame()
     detective = Detective(name, startingCredibility);
     cottage = Cottage();
     scrabble = Scrabble();
+    clueRack = TileRack(1);
     setupGameData();
 
     cout << "A culprit has been secretly chosen. The game begins!" << endl;
@@ -1769,6 +1771,17 @@ void GameEngine::showGameStatus() const
         << " | Turns used: " << detective.getTurns() << " / " << maxTurns << endl;
     detective.displayRacks();
     scrabble.displayBoard();
+}
+
+// display() of each real class runs here (polymorphism)
+void GameEngine::displayPeople() const
+{
+    for (int i = 0; i < peopleCount; i++)
+    {
+        cout << "[" << i + 1 << "] ";
+        people[i]->display();
+        cout << endl;
+    }
 }
 
 // wrong input throws, main() catches it

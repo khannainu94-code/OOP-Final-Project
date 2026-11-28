@@ -177,6 +177,50 @@ bool askYesNo(string question)
 }
 
 
+// ===== operators of Tile and Location (Module 11) =====
+
+// two tiles are same if their letters are same
+bool operator==(const Tile& first, const Tile& second)
+{
+    return first.tileLetter == second.tileLetter;
+}
+
+// prints a tile like [A]
+ostream& operator<<(ostream& out, const Tile& tile)
+{
+    out << "[" << tile.tileLetter << "]";
+    return out;
+}
+
+// reads one letter into the tile
+istream& operator>>(istream& in, Tile& tile)
+{
+    in >> tile.tileLetter;
+    tile.filled = true;
+    return in;
+}
+
+// place name with searched / not searched
+ostream& operator<<(ostream& out, const Location& loc)
+{
+    out << loc.locName << " - ";
+    if (loc.locSearchFlag)
+        out << "Searched";
+    else
+        out << "NOT Searched";
+    return out;
+}
+
+// name, letter and position (name without spaces)
+istream& operator>>(istream& in, Location& loc)
+{
+    in >> loc.locName >> loc.letterClueLoc >> loc.boardPosLoc;
+    loc.locRow = WORD_1;
+    loc.locSearchFlag = false;
+    return in;
+}
+
+
 // ===== TileRack =====
 
 // old version with raw new/delete, kept as comment (Module 8 says don't delete it)
@@ -359,6 +403,24 @@ string TileRack::getLetters() const
 }
 
 
+// joins two racks into one with a space in the middle (Module 11)
+// e.g. LOOTERS + HERITAGE -> LOOTERS HERITAGE
+TileRack TileRack::operator+(const TileRack& other) const
+{
+    TileRack merged(count + 1 + other.count);
+
+    for (int i = 0; i < count; i++)
+        merged.addTile(tiles[i].tileLetter, positions[i]);
+
+    merged.addTile(' ', 0);    // the space
+
+    for (int i = 0; i < other.count; i++)
+        merged.addTile(other.tiles[i].tileLetter, other.positions[i]);
+
+    return merged;
+}
+
+
 // ===== Character =====
 
 // default constructor
@@ -424,6 +486,21 @@ Clue Character::getClue() const
     empty.cluePosition = 0;
     empty.clueRow = WORD_2;
     return empty;
+}
+
+
+// calls display() of the real object, this is the polymorphism part (Module 9)
+ostream& operator<<(ostream& out, const Character& person)
+{
+    person.display();
+    return out;
+}
+
+// reads name and nationality
+istream& operator>>(istream& in, Character& person)
+{
+    in >> person.characterName >> person.nationality;
+    return in;
 }
 
 
@@ -995,11 +1072,7 @@ void Cottage::displayLocations() const
 {
     for (int i = 0; i < locationCount; i++)
     {
-        cout << "[" << i + 1 << "] " << locations[i].locName << " - ";
-        if (locations[i].locSearchFlag)
-            cout << "Searched" << endl;
-        else
-            cout << "NOT Searched" << endl;
+        cout << "[" << i + 1 << "] " << locations[i] << endl;
     }
 }
 
@@ -1223,22 +1296,69 @@ void Scrabble::displayWord(WordRow row) const
 {
     int size = getRowSize(row);
     for (int c = 0; c < size; c++)
-        cout << "[" << board[row][c].tileLetter << "] ";
+        cout << board[row][c] << " ";
 
     if (isRowComplete(row))
         cout << " COMPLETE";
 }
 
-// prints both rows of the board
 void Scrabble::displayBoard() const
 {
-    cout << "Scrabble:" << endl;
-    cout << " Word 1: ";
-    displayWord(WORD_1);
-    cout << endl;
-    cout << " Word 2: ";
-    displayWord(WORD_2);
-    cout << endl;
+    cout << *this;
+}
+
+// checks the typed word letter by letter using Tile ==
+// small letters are changed to capital first
+bool Scrabble::checkWord(WordRow row, string typedWord) const
+{
+    if (!isRowComplete(row))
+        throw IncompleteWordException();
+
+    string target = getTargetWord(row);
+    if (typedWord.length() != target.length())
+        return false;
+
+    for (int i = 0; i < (int)target.length(); i++)
+    {
+        Tile typedTile;
+        Tile targetTile;
+        typedTile.tileLetter = typedWord[i];
+        if (typedTile.tileLetter >= 'a' && typedTile.tileLetter <= 'z')
+            typedTile.tileLetter = typedTile.tileLetter - 'a' + 'A';
+        typedTile.filled = true;
+        targetTile.tileLetter = target[i];
+        targetTile.filled = true;
+
+        if (!(typedTile == targetTile))
+            return false;
+    }
+    return true;
+}
+
+// prints both rows of the board
+ostream& operator<<(ostream& out, const Scrabble& board)
+{
+    out << "Scrabble:" << endl;
+    for (int r = 0; r < Scrabble::TOTAL_ROWS; r++)
+    {
+        out << " Word " << r + 1 << ": ";
+        for (int c = 0; c < board.board[r].getSize(); c++)
+            out << board.board[r][c] << " ";
+
+        if (board.isRowComplete((WordRow)r))
+            out << " COMPLETE";
+        out << endl;
+    }
+    return out;
+}
+
+// reads the two target words
+istream& operator>>(istream& in, Scrabble& board)
+{
+    string word1, word2;
+    in >> word1 >> word2;
+    board.setTargetWords(word1, word2);
+    return in;
 }
 
 
@@ -1607,7 +1727,7 @@ void GameEngine::loadCharacters()
         // isCulprit is 0 in the file, we set it here
         if (parts[1] == culpritRole)
         {
-            people[peopleCount]->setIsCulprit(true);
+            people[peopleCount]->isCulprit = true;    // friend class access
             culpritFound = true;
         }
         peopleCount++;
@@ -1777,11 +1897,13 @@ void GameEngine::showGameStatus() const
 void GameEngine::displayPeople() const
 {
     for (int i = 0; i < peopleCount; i++)
-    {
-        cout << "[" << i + 1 << "] ";
-        people[i]->display();
-        cout << endl;
-    }
+        cout << "[" << i + 1 << "] " << *people[i] << endl;
+}
+
+// operator+ on both racks
+void GameEngine::mergeRacks()
+{
+    clueRack = detective.getRack(WORD_1) + detective.getRack(WORD_2);
 }
 
 // wrong input throws, main() catches it
@@ -1789,13 +1911,13 @@ MenuChoice GameEngine::showMainMenu()
 {
     int choice = 0;
 
-    cout << "---------- THE LOCKER HEIST - MAIN MENU ----------" << endl;
+    cout << "------------- THE LOCKER HEIST - MAIN MENU -------------" << endl;
     cout << "  [1] New Game" << endl;
     cout << "  [2] View Leader/Score Board" << endl;
     cout << "  [3] About" << endl;
     cout << "  [4] Rules" << endl;
     cout << "  [5] Exit" << endl;
-   
+    cout << "--------------------------------------------------------" << endl;
     cout << "Choice: ";
     cin >> choice;
 

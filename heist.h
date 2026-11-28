@@ -37,6 +37,11 @@ struct Tile
 {
     char tileLetter;
     bool filled;
+
+    // friend operators (Module 11)
+    friend bool operator==(const Tile& first, const Tile& second);    // same letter?
+    friend ostream& operator<<(ostream& out, const Tile& tile);    // [A]
+    friend istream& operator>>(istream& in, Tile& tile);
 };
 
 // carries one letter and its position from a place/person to the board
@@ -55,6 +60,10 @@ struct Location
     int boardPosLoc;
     WordRow locRow;
     bool locSearchFlag;    // true after it is searched
+
+    // friend operators (Module 11)
+    friend ostream& operator<<(ostream& out, const Location& loc);
+    friend istream& operator>>(istream& in, Location& loc);
 };
 
 
@@ -265,6 +274,9 @@ public:
     bool isFull() const;
     bool isEmpty() const;
     string getLetters() const;
+
+    // joins two racks with a space between (Module 11)
+    TileRack operator+(const TileRack& other) const;
 };
 
 
@@ -274,6 +286,9 @@ public:
 // display() is pure virtual so we can't make a plain Character object
 class Character
 {
+    // GameEngine can use the protected data directly (Module 11)
+    friend class GameEngine;
+
 protected:
     string characterName;
     string characterRole;
@@ -313,6 +328,10 @@ public:
     // word 2 clue, detective has none
     virtual void setClue(char letter, int position);
     virtual Clue getClue() const;
+
+    // friend operators (Module 11)
+    friend ostream& operator<<(ostream& out, const Character& person);
+    friend istream& operator>>(istream& in, Character& person);
 };
 
 
@@ -598,6 +617,13 @@ public:
 
     void displayWord(WordRow row) const;
     void displayBoard() const;
+
+    // compares typed word with the real one using Tile == (Module 11)
+    bool checkWord(WordRow row, string typedWord) const;
+
+    // friend operators (Module 11)
+    friend ostream& operator<<(ostream& out, const Scrabble& board);
+    friend istream& operator>>(istream& in, Scrabble& board);
 };
 
 
@@ -680,6 +706,7 @@ private:
     void startNewGame();
     void showGameStatus() const;
     void displayPeople() const;
+    void mergeRacks();
     MenuChoice showMainMenu();
 
 

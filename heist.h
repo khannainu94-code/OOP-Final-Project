@@ -680,6 +680,8 @@ private:
     GameState state;
     int culpritColumn;    // 0 to 6, column of the culprit in the files
     string culpritRole;
+    bool word1Solved;    // typed correctly?
+    bool word2Solved;
 
     // defaults if rules.txt has a problem
     static const int TOTAL_PEOPLE = 8;
@@ -719,6 +721,22 @@ private:
     void mergeRacks();
     MenuChoice showMainMenu();
 
+    // game menu and turns (Module 13)
+    void applyWrongStep();
+    int readGameNumber(int min, int max);
+    void nextTurn();
+    void playTurn();
+    void visitLocation();
+    void interviewPerson();
+    void accuseSuspect();
+
+    // word forming and end of game (Module 14)
+    void formWord();
+    bool enterWord(WordRow row);
+    void revealCulprit();
+    bool isGameOver();
+    void endGame();
+    void clearScreen() const;
 
 public:
     // singleton functions

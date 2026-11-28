@@ -1,97 +1,83 @@
-# The Locker Heist - Modules for GitHub
+# The Locker Heist
 
-Every folder is a complete copy of the project at that step. Each module adds something new to the module before it, and every module compiles and runs. Module 12 is the finished project.
+A single-player, console-based detective mystery game in C++, built with Object-Oriented Programming
+for the CL1004 Object Oriented Programming semester project (BS-SE 3A, Fall 2026, FAST-NUCES Faisalabad-Chiniot Campus).
 
-| # | Folder | Pushed by |
-|---|---|---|
-| 1 | Module_01_Structs_and_Enums | Mirza Asad Ali |
-| 2 | Module_02_Exceptions_and_Helpers | Mirza Asad Ali |
-| 3 | Module_03_TileRack | Mirza Asad Ali |
-| 4 | Module_04_Character_Hierarchy | Mirza Asad Ali |
-| 5 | Module_05_Cottage_and_Scrabble | Zain ul Abideen |
-| 6 | Module_06_GameEngine_Startup | Zain ul Abideen |
-| 7 | Module_07_File_Handling_and_ScoreBoard | Zain ul Abideen |
-| 8 | Module_08_DynamicArray_Template | Mirza Asad Ali |
-| 9 | Module_09_Polymorphism_and_Relationships | Zain ul Abideen |
-| 10 | Module_10_Operator_Overloading_and_Friends | Mirza Asad Ali |
-| 11 | Module_11_Singleton_GameEngine | Zain ul Abideen |
-| 12 | Module_12_Game_Menu_and_Win_Lose | Zain ul Abideen |
+## Team Members
 
----
+| Name | Roll Number |
+|---|---|
+| Mirza Asad Ali | 25F-3085 |
+| Zain | 25F-XXXX |
 
-## Module 1 - Structs and Enums
-Sets up the three-file structure (heist.h, heist.cpp, main.cpp). Adds the enums WordRow, GameState and MenuChoice, and the structs Tile, Clue and Location that every class uses later. main() only prints the game title for now.
+## Files
 
-Commit message: `Module 1: three-file structure, enums and structs`
+| File | Purpose |
+|---|---|
+| `heist.h` | Declares all structs, enums, exception classes, the `DynamicArray<T>` template and all classes |
+| `heist.cpp` | Defines all functions declared in `heist.h` |
+| `main.cpp` | Driver file: gets the single `GameEngine`, connects the `ScoreBoard`, runs the game, catches all exceptions |
+| `characters.txt` | Victim and 7 suspects with their Word 2 letter for every culprit profile |
+| `locations.txt` | 7 locations with their Word 1 letter for every culprit profile |
+| `clue.txt` | Word 1 and Word 2 of every culprit role |
+| `rules.txt` | Max turns, starting credibility, penalties, win/lose conditions |
+| `scoreBoard.txt` | Leader/Score Board, a new line is appended after every game |
+| `about.txt` | Development team and game details |
 
-## Module 2 - Exceptions and Helpers
-Adds the GameException base class and its child exceptions (FileNotFound, FileCorrupt, InvalidInput, InvalidPosition, SlotFilled, RackFull, RackEmpty, IncompleteWord, InvalidWord, InvalidMove). Also adds small helper functions to trim text, split a line at '|', change text to a number and ask a Y/N question.
+## Build and Run (Visual Studio Community 2026)
 
-Commit message: `Module 2: custom exception classes and text helper functions`
+1. Install the **Desktop development with C++** workload in the Visual Studio Installer.
+2. Create a new **Empty Project (C++)**.
+3. Copy all `.h`, `.cpp` and `.txt` files into the project folder (the folder that has the `.vcxproj` file).
+4. In Solution Explorer add `heist.h` to **Header Files** and `heist.cpp`, `main.cpp` to **Source Files**.
+5. Press **Ctrl + F5** to build and run.
 
-## Module 3 - TileRack
-Adds the TileRack class that stores the collected letters and their board positions in dynamic arrays made with new/delete. It has a copy constructor, an assignment operator and a destructor for deep copy, and throws RackFull and RackEmpty errors.
+The `.txt` files must stay in the same folder as the `.cpp` files, because Visual Studio runs the program from there.
 
-Commit message: `Module 3: TileRack with dynamic memory and deep copy`
+## How to Play
 
-## Module 4 - Character Hierarchy
-Adds the abstract Character class with Victim, Detective and Suspect, the three suspect groups and the seven roles (Cook, Guard, Servant, Child, Partner, PA). PA inherits from two classes, so virtual inheritance is used to solve the diamond problem. Each person has its own credibility limit and a letter clue for Word 2.
+1. Select **[1] New Game** and enter a name without spaces (use `_` or `.`).
+2. Each turn choose from the Game Menu:
+   - **[1] Visit a Location**: gives one letter and position of Word 1 (7 letters).
+   - **[2] Interview a Person**: gives one letter and position of Word 2 (8 letters).
+     Victim needs credibility 80+, Child 75+, Partners 50+, PA 35+, House Help any time.
+   - **[3] View Scrabble Board**: free, does not use a turn.
+   - **[4] Form a Word**: type a word once its row is full. Wrong word = -10 credibility.
+   - **[5] Accuse a Suspect**: accusing the correct culprit wins the game.
+   - **[6] Quit**
+3. The game is lost when credibility becomes 0 or all 25 turns are used.
 
-Commit message: `Module 4: Character hierarchy, virtual inheritance and credibility limits`
+## OOP Concepts Used
 
-## Module 5 - Cottage and Scrabble Board
-Adds the Cottage class with its 7 locations and the jagged Scrabble board (one row of 7 tiles and one of 8), both made with new/delete and deep copy. The board can place, reveal and show letters and throws errors for a wrong position or a filled slot.
+- 3-file structure, structs, enums
+- Inheritance (single, multiple, multi-level) and virtual inheritance for the PA diamond problem
+- Abstract class `Character` with pure virtual `display()` and runtime polymorphism
+- Dynamic memory, deep copy (copy constructor and assignment operator), virtual destructors
+- Generic template `DynamicArray<T>` (old raw DMA logic is kept as comments)
+- File handling for all text files
+- Custom exception hierarchy derived from `GameException`, caught in `main()`
+- Operator overloading (`==`, `+`, `<<`, `>>`), friend functions and friend class
+- Composition, aggregation, association
+- Singleton `GameEngine`
 
-Commit message: `Module 5: Cottage and jagged Scrabble board with dynamic memory`
+## Deviations from the Manual (with justification)
 
-## Module 6 - GameEngine Startup
-Adds the GameEngine that reads characters.txt, locations.txt, clue.txt, rules.txt and about.txt, and picks a random culprit. The title screen, main menu, detective name check and new game setup now work. Wrong menu input is thrown and caught in main().
+1. **characters.txt has 8 lines** (Victim + 7 suspects) instead of 7, because the Victim also gives a Word 2 letter. This matches the sample text file given with the manual. The culprit is still selected only from the 7 suspects.
+2. **Clue struct member is named `clueRow`** (Module 1 name). Module 5 calls it `row`; one name was needed for both.
+3. **`bool interviewed` was added to `Character`**, because Module 13 needs to show the interview status of each person (same idea as `locSearchFlag` in `Location`).
+4. **Wrong steps (-5 credibility)** are: a wrong or non-number choice in the game menus, interviewing a person whose credibility condition is not met, trying to form a word before a row is full, and accusing the wrong suspect. A wrong accusation does not end the game, because the manual's lose condition is only zero credibility or exhausted turns.
+5. **Re-entering a wrong word** uses a new turn each time, so the detective re-enters "till turns/credibility ends" as the manual says.
+6. **Quitting** a running game is saved as LOSE in the score board.
+7. **Score board file is named `scoreBoard.txt`**, because a file name cannot contain `/` (`leader/scoreBoard.txt`).
+8. **Menus use plain `=` and `-` lines** instead of box characters, because box characters do not display correctly in every Windows console.
+9. **Owner's Child age is set to 17** (inside the required 15-19 range), as the text files do not have an age column.
+10. **`#define _CRT_SECURE_NO_WARNINGS`** is used in `heist.h`, because Visual Studio does not allow `localtime()` (needed for the date in the score board) without it.
+11. **Cottage and Location**: Module 4 says Cottage deletes its locations, and Module 10 calls this relation aggregation. The code follows Module 4 (Cottage holds the array) and the class diagram shows aggregation as Module 10 asks.
 
-Commit message: `Module 6: GameEngine startup, file reading, random culprit and main menu`
+## Known Limitations
 
-## Module 7 - File Handling and Leader/Score Board
-Adds the ScoreBoard class that saves a game result in scoreBoard.txt and shows all old results in a table. Every text file now gives a File Error when it is missing or broken, and rules.txt falls back to the default rules.
-
-Commit message: `Module 7: Leader/Score Board and file error handling`
-
-## Module 8 - DynamicArray Template
-Adds the DynamicArray<T> template, which does new/delete, deep copy and a range check by itself. TileRack, Cottage and Scrabble now use it, and their old raw new/delete code is kept as comments, as the manual asks.
-
-Commit message: `Module 8: DynamicArray<T> template, old DMA code commented out`
-
-## Module 9 - Polymorphism and Relationships
-Uses the virtual display() through Character pointers to show every person (polymorphism). Adds the merged clue rack to the GameEngine and comments that explain composition (GameEngine and its objects), association (GameEngine and ScoreBoard) and aggregation (Cottage and Location).
-
-Commit message: `Module 9: polymorphic display and class relationships`
-
-## Module 10 - Operator Overloading and Friends
-Adds operator== to compare tiles, operator+ to merge two racks with a space, and friend << and >> operators for Tile, Location, Character and Scrabble. GameEngine becomes a friend class of Character, and checkWord() compares a typed word letter by letter.
-
-Commit message: `Module 10: operator overloading, friend functions and friend class`
-
-## Module 11 - Singleton GameEngine
-Makes the GameEngine a singleton: its constructor is private, copying is blocked, and the only engine is reached through getInstance(). main() now gets the engine this way and frees it with destroyInstance() at the end.
-
-Commit message: `Module 11: GameEngine as a singleton`
-
-## Module 12 - Game Menu, Word Forming and Win/Lose
-Adds the game menu with turns: visit a location, interview a person, view the board, form a word and accuse a suspect, with -5 for a wrong step and -10 for a wrong word. The game ends with WIN or LOSE, saves the result in the score board and clears the screen. This is the complete project.
-
-Commit message: `Module 12: game menu, word forming, win/lose conditions and README`
-
----
-
-## How to push the modules to GitHub
-
-1. One member creates the repo on GitHub named `OOP_Project_BSE_A_G#_25F-3085_25F-3038` (put your group number) and adds the other member as a collaborator (Settings > Collaborators).
-2. Both members clone the same repo on their own computer and sign in with their own GitHub account.
-3. For each module, in order (1 to 12), the member written in the table above:
-   - pulls the latest code first: `git pull`
-   - deletes the old files in the repo folder (not the hidden .git folder) and copies in all files of that module's folder
-   - commits and pushes:
-     ```
-     git add -A
-     git commit -m "Module 1: three-file structure, enums and structs"
-     git push
-     ```
-4. After Module 12 the repo has the finished project and each member has 6 commits from their own account (the manual needs at least 4-5 each).
+1. The game runs only in the console; screen clearing uses the Windows `cls` command.
+2. Detective, character and location names cannot contain spaces.
+3. Once a row is full, the letters already appear in the correct order on the board, so forming the word is easy.
+4. A game cannot be saved and continued later; only finished results are stored.
+5. Characters, locations and words can only be changed by editing the text files.

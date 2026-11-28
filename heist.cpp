@@ -1498,6 +1498,8 @@ GameEngine::GameEngine() : clueRack(1)
     state = MENU;
     culpritColumn = 0;
     culpritRole = "";
+    word1Solved = false;
+    word2Solved = false;
     scoreBoard = NULL;
     setDefaultRules();
 }
@@ -1893,14 +1895,14 @@ void GameEngine::startNewGame()
     cottage = Cottage();
     scrabble = Scrabble();
     clueRack = TileRack(1);
+    word1Solved = false;
+    word2Solved = false;
     setupGameData();
 
     cout << "A culprit has been secretly chosen. The game begins!" << endl;
     cout << "=========================================================" << endl;
     showGameStatus();
-
-    // the game menu (visit, interview, accuse ...) is added in a later module
-    cout << endl << "(Game menu is not added yet, going back to the main menu.)" << endl << endl;
+    state = PLAYING;
 }
 
 void GameEngine::showGameStatus() const
@@ -1963,12 +1965,408 @@ void GameEngine::startUp()
 }
 
 
-// main loop of the main menu
+// ===== game menu and turns (Module 13) =====
+
+// -5 for a wrong step
+void GameEngine::applyWrongStep()
+{
+    detective.reduceCredibility(wrongTurnPenalty);
+    cout << "Wrong step! -" << wrongTurnPenalty << " credibility. Credibility left: "
+        << detective.getCredibility() << endl;
+}
+
+// reads a menu number, a wrong one costs credibility and throws
+int GameEngine::readGameNumber(int min, int max)
+{
+    int number = 0;
+    cin >> number;
+
+    if (cin.fail())
+    {
+        cin.clear();
+        cin.ignore(1000, '\n');
+        applyWrongStep();
+        throw InvalidInputException("please enter a number, not a letter.");
+    }
+    cin.ignore(1000, '\n');
+
+    if (number < min || number > max)
+    {
+        applyWrongStep();
+        throw InvalidInputException("please enter a number from " + string(1, (char)('0' + min))
+            + " to " + string(1, (char)('0' + max)) + ".");
+    }
+    return number;
+}
+
+// the engine counts turns
+void GameEngine::nextTurn()
+{
+    detective.setTurns(detective.getTurns() + 1);
+}
+
+// one turn of the game menu
+// viewing the board and quitting are not counted as a turn
+void GameEngine::playTurn()
+{
+    cout << endl;
+    cout << "Credibility: " << detective.getCredibility()
+        << " | Turns used: " << detective.getTurns() << " / " << maxTurns << endl;
+    cout << "==== Game Menu ====" << endl;
+    cout << "[1] Visit a Location" << endl;
+    cout << "[2] Interview a Person" << endl;
+    cout << "[3] View Scrabble Board (free - no turn)" << endl;
+    cout << "[4] Form a Word" << endl;
+    cout << "[5] Accuse a Suspect" << endl;
+    cout << "[6] Quit" << endl;
+    cout << endl << "--- TURN " << detective.getTurns() + 1 << " ---" << endl;
+    cout << "Choice: ";
+
+    int choice = 0;
+    cin >> choice;
+    if (cin.fail())
+    {
+        cin.clear();
+        cin.ignore(1000, '\n');
+        nextTurn();
+        applyWrongStep();
+        throw InvalidInputException("please enter a number from 1 to 6, not a letter.");
+    }
+    cin.ignore(1000, '\n');
+
+    if (choice == 3)
+    {
+        cout << endl;
+        showGameStatus();
+        return;
+    }
+    if (choice == 6)
+    {
+        if (askYesNo("Are you sure you want to quit? This game will be counted as LOSE (Y/N): "))
+        {
+            cout << "You left the investigation." << endl;
+            state = LOST;
+        }
+        return;
+    }
+
+    nextTurn();
+    switch (choice)
+    {
+    case 1:
+        visitLocation();
+        break;
+    case 2:
+        interviewPerson();
+        break;
+    case 4:
+        formWord();
+        break;
+    case 5:
+        accuseSuspect();
+        break;
+    default:
+        applyWrongStep();
+        throw InvalidInputException("please enter a number from 1 to 6.");
+    }
+}
+
+// location menu, saying NO brings the list back
+void GameEngine::visitLocation()
+{
+    while (true)
+    {
+        cout << endl << "====== Location Menu ======" << endl;
+        cottage.displayLocations();
+        cout << "===========================" << endl;
+        cout << "Pick: ";
+        int pick = readGameNumber(1, cottage.getLocationCount());
+
+        Clue clue;
+        int result = cottage.searchLocation(pick - 1, clue);
+        if (result == Cottage::GO_BACK)
+            continue;
+
+        if (result == Cottage::NEW_CLUE)
+        {
+            scrabble.placeLetter(clue);
+            detective.storeClue(clue);
+            cout << "Letter " << clue.clueLetter << " collected at position "
+                << clue.cluePosition << " of Word 1." << endl;
+            cout << "Letter has been placed." << endl;
+        }
+        return;
+    }
+}
+
+// character menu with interview status
+void GameEngine::interviewPerson()
+{
+    while (true)
+    {
+        cout << endl << "====== Character Menu ======" << endl;
+        for (int i = 0; i < peopleCount; i++)
+        {
+            // display() of the real class runs here
+            cout << "[" << i + 1 << "] " << *people[i] << " - ";
+            if (people[i]->isInterviewed())
+                cout << "Interviewed" << endl;
+            else
+                cout << "NOT Interviewed" << endl;
+        }
+        cout << "============================" << endl;
+        cout << "Pick: ";
+        int pick = readGameNumber(1, peopleCount);
+        Character* person = people[pick - 1];
+
+        if (person->isInterviewed())
+        {
+            cout << "You have already Interviewed " << person->getName() << "." << endl;
+            if (!askYesNo("Do you want to interview again? (Y/N): "))
+                continue;
+
+            Clue old = person->getClue();
+            cout << person->getName() << " gave letter " << old.clueLetter << " at position "
+                << old.cluePosition << " of Word 2." << endl;
+            return;
+        }
+
+        cout << "You have NOT Interviewed " << person->getName() << " yet." << endl;
+        if (!askYesNo("Interview? (Y/N): "))
+            continue;
+
+        // every class has its own credibility limit
+        if (!person->canBeInterviewed(detective.getCredibility()))
+        {
+            applyWrongStep();
+            throw InvalidMoveException(person->getName() + " refuses to talk, your credibility is too low.");
+        }
+
+        Clue clue = person->getClue();
+        scrabble.placeLetter(clue);
+        detective.storeClue(clue);
+        person->interviewed = true;    // friend access again
+        cout << "Letter " << clue.clueLetter << " collected at position "
+            << clue.cluePosition << " of Word 2." << endl;
+        cout << "Letter has been placed." << endl;
+        return;
+    }
+}
+
+// only suspects are listed, the right one wins the game
+void GameEngine::accuseSuspect()
+{
+    int suspectIndex[TOTAL_PEOPLE];    // menu number -> index in people
+    int total = 0;
+
+    cout << endl << "====== Accuse a Suspect ======" << endl;
+    for (int i = 0; i < peopleCount; i++)
+    {
+        if (people[i]->isSuspect())
+        {
+            suspectIndex[total] = i;
+            total++;
+            cout << "[" << total << "] " << people[i]->getName() << " (" << people[i]->getRole() << ")" << endl;
+        }
+    }
+    cout << "==============================" << endl;
+    cout << "Accuse: ";
+    int pick = readGameNumber(1, total);
+    Character* person = people[suspectIndex[pick - 1]];
+
+    if (person->getIsCulprit())
+    {
+        cout << person->getName() << " is the culprit!" << endl;
+        state = WON;
+        return;
+    }
+
+    applyWrongStep();
+    throw InvalidMoveException(person->getName() + " is not the culprit.");
+}
+
+
+// ===== word forming and end of game (Module 14) =====
+
+// asks for every full row that is not solved yet
+void GameEngine::formWord()
+{
+    bool row1Ready = scrabble.isRowComplete(WORD_1) && !word1Solved;
+    bool row2Ready = scrabble.isRowComplete(WORD_2) && !word2Solved;
+
+    if (word1Solved && word2Solved)
+    {
+        cout << "Both words are already solved. Now accuse the culprit." << endl;
+        return;
+    }
+    if (!row1Ready && !row2Ready)
+    {
+        applyWrongStep();
+        throw IncompleteWordException();
+    }
+
+    if (row1Ready)
+    {
+        word1Solved = enterWord(WORD_1);
+        if (!word1Solved)
+            return;
+    }
+    if (row2Ready)
+    {
+        word2Solved = enterWord(WORD_2);
+        if (!word2Solved)
+            return;
+    }
+
+    if (word1Solved && word2Solved)
+        revealCulprit();
+}
+
+// wrong word = -10, every retry uses a turn
+bool GameEngine::enterWord(WordRow row)
+{
+    while (true)
+    {
+        string typed;
+        cout << "Word " << row + 1 << ": ";
+        scrabble.displayWord(row);
+        cout << endl << "Type Word " << row + 1 << ": ";
+        getline(cin, typed);
+        typed = trimText(typed);
+
+        if (scrabble.checkWord(row, typed))
+        {
+            cout << "Correct! Word " << row + 1 << " is " << scrabble.getTargetWord(row) << "." << endl;
+            return true;
+        }
+
+        detective.reduceCredibility(wrongWordPenalty);
+        cout << "Wrong word! -" << wrongWordPenalty << " credibility. Credibility left: "
+            << detective.getCredibility() << endl;
+
+        if (detective.getCredibility() <= 0 || detective.getTurns() >= maxTurns)
+            return false;
+
+        nextTurn();
+        cout << endl << "--- TURN " << detective.getTurns() << " (re-enter the word) ---" << endl;
+    }
+}
+
+// both words done, show who did it
+void GameEngine::revealCulprit()
+{
+    mergeRacks();
+
+    string culpritName = "";
+    string culpritNation = "";
+    for (int i = 0; i < peopleCount; i++)
+    {
+        if (people[i]->isCulprit)
+        {
+            culpritName = people[i]->characterName;
+            culpritNation = people[i]->nationality;
+        }
+    }
+
+    cout << endl << "Both words solved:" << endl;
+    cout << " Clue from your racks: ";
+    clueRack.displayRack();
+    cout << endl;
+    cout << " " << scrabble.getTargetWord(WORD_1) << " + " << scrabble.getTargetWord(WORD_2)
+        << " = " << culpritNation << " -> " << culpritRole << " (" << culpritName
+        << ") is the Culprit!" << endl;
+    cout << "Now use [5] Accuse a Suspect to catch the culprit." << endl;
+}
+
+// checks the win and lose conditions
+bool GameEngine::isGameOver()
+{
+    if (state == WON || state == LOST)
+        return true;
+
+    if (detective.getCredibility() <= 0)
+    {
+        cout << endl << "Your credibility is zero!" << endl;
+        state = LOST;
+        return true;
+    }
+    if (detective.getTurns() >= maxTurns)
+    {
+        cout << endl << "All " << maxTurns << " turns are used!" << endl;
+        state = LOST;
+        return true;
+    }
+    return false;
+}
+
+// shows the result, saves the score and goes back to the menu
+void GameEngine::endGame()
+{
+    string culpritName = "";
+    for (int i = 0; i < peopleCount; i++)
+    {
+        if (people[i]->isCulprit)
+            culpritName = people[i]->characterName;
+    }
+
+    string result = "LOSE";
+    if (state == WON)
+        result = "WIN";
+
+    int turnsLeft = maxTurns - detective.getTurns();
+    if (turnsLeft < 0)
+        turnsLeft = 0;
+
+    cout << endl;
+    cout << "==================================================================" << endl;
+    cout << "                     " << detective.getName() << " " << result << "!" << endl;
+    cout << " Final credibility: " << detective.getCredibility()
+        << " || Turns used: " << detective.getTurns()
+        << " || Culprit: " << culpritRole << " " << culpritName << endl;
+    cout << "==================================================================" << endl;
+
+    // Partner 2 -> Partner_2 for the file
+    string culpritForFile = culpritRole;
+    for (int i = 0; i < (int)culpritForFile.length(); i++)
+    {
+        if (culpritForFile[i] == ' ')
+            culpritForFile[i] = '_';
+    }
+
+    state = MENU;
+    if (scoreBoard == NULL)
+        throw GameException("Score board is not connected to the game engine.");
+    scoreBoard->addScore(detective.getName(), result, detective.getCredibility(), turnsLeft, culpritForFile);
+    cout << "Result saved in the Leader/Score Board." << endl;
+
+    cout << "Press Enter to go back to the Main Menu...";
+    string wait;
+    getline(cin, wait);
+    clearScreen();
+}
+
+// windows only command
+void GameEngine::clearScreen() const
+{
+    system("cls");
+}
+
+
+// main loop: game menu while playing, otherwise the main menu
 // if something throws, main() catches it and calls run() again
 void GameEngine::run()
 {
     while (state != EXIT)
     {
+        if (state == PLAYING || state == WON || state == LOST)
+        {
+            if (isGameOver())
+                endGame();
+            else
+                playTurn();
+            continue;
+        }
+
         MenuChoice choice = showMainMenu();
 
         switch (choice)

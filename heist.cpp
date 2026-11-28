@@ -1472,6 +1472,24 @@ void ScoreBoard::displayScores() const
 
 // ===== GameEngine =====
 
+// singleton (Module 12), no engine at the start
+GameEngine* GameEngine::instance = NULL;
+
+// engine is made only the first time
+GameEngine* GameEngine::getInstance()
+{
+    if (instance == NULL)
+        instance = new GameEngine();
+    return instance;
+}
+
+// called at the end of main
+void GameEngine::destroyInstance()
+{
+    delete instance;
+    instance = NULL;
+}
+
 // clueRack gets its real size when the racks are merged
 GameEngine::GameEngine() : clueRack(1)
 {

@@ -647,11 +647,14 @@ public:
 };
 
 
-// ===== GameEngine (Module 2) =====
+// ===== GameEngine (Modules 2 and 12) =====
 // runs the whole game
+// singleton: constructor is private, use GameEngine::getInstance()
 class GameEngine
 {
 private:
+    static GameEngine* instance;    // the only engine
+
     // composition (Module 10): engine owns these, they are made
     // and destroyed together with the engine
     Detective detective;
@@ -686,6 +689,13 @@ private:
     static const int DEFAULT_WRONG_TURN = 5;
     static const int DEFAULT_WRONG_WORD = 10;
 
+    // private so nobody else can make an engine
+    // copy and assignment are declared but never written, so copying is blocked
+    GameEngine();
+    GameEngine(const GameEngine& other);
+    GameEngine& operator=(const GameEngine& other);
+    ~GameEngine();
+
     // startup and loading files
     void showTitle() const;
     void showAbout() const;
@@ -711,8 +721,9 @@ private:
 
 
 public:
-    GameEngine();
-    ~GameEngine();
+    // singleton functions
+    static GameEngine* getInstance();
+    static void destroyInstance();
 
     void setScoreBoard(ScoreBoard* board);
     void startUp();

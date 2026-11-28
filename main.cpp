@@ -8,13 +8,14 @@ int main()
 
     ScoreBoard scoreBoard("scoreBoard.txt");
 
-    GameEngine game;
-    game.setScoreBoard(&scoreBoard);
+    // singleton, we can only get the engine through getInstance()
+    GameEngine* game = GameEngine::getInstance();
+    game->setScoreBoard(&scoreBoard);
 
     // load all the text files before showing the menu
     try
     {
-        game.startUp();
+        game->startUp();
     }
     catch (GameException& e)
     {
@@ -27,7 +28,7 @@ int main()
     {
         try
         {
-            game.run();
+            game->run();
             finished = true;    // player chose exit
         }
         catch (GameException& e)
@@ -40,5 +41,7 @@ int main()
         }
     }
 
+    // free the engine memory before closing
+    GameEngine::destroyInstance();
     return 0;
 }

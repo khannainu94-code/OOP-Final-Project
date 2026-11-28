@@ -1795,7 +1795,7 @@ MenuChoice GameEngine::showMainMenu()
     cout << "  [3] About" << endl;
     cout << "  [4] Rules" << endl;
     cout << "  [5] Exit" << endl;
-    cout << "--------------------------------------------------------" << endl;
+   
     cout << "Choice: ";
     cin >> choice;
 

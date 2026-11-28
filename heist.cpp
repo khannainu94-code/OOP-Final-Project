@@ -1789,7 +1789,7 @@ MenuChoice GameEngine::showMainMenu()
 {
     int choice = 0;
 
-    cout << "------------- THE LOCKER HEIST - MAIN MENU -------------" << endl;
+    cout << "---------- THE LOCKER HEIST - MAIN MENU ----------" << endl;
     cout << "  [1] New Game" << endl;
     cout << "  [2] View Leader/Score Board" << endl;
     cout << "  [3] About" << endl;

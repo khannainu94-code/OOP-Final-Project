@@ -1689,7 +1689,7 @@ Character* GameEngine::createCharacter(string name, string role, string nation)
     if (role == "Victim")
         return new Victim(name, nation);
     if (role == "Cook")
-        return new Cook(name, nation);
+        return new Cook(name, nation); 
     if (role == "Guard")
         return new Guard(name, nation);
     if (role == "Servant")
